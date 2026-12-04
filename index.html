@@ -604,4 +604,26 @@ body.pair-open[data-royal-archive="true"] #detail .full-life-chapter:after{displ
 body.pair-open[data-royal-archive="true"] #detail .story-avatar{border:1px solid #d6c8df!important}
 @media(max-width:699px){body main{padding:12px!important}body header{padding:42px 4px 18px!important}body :is(#landing,#list,#detail,#login){padding:14px!important;border-radius:12px!important}body #detail #tabs,body.pair-open[data-royal-archive="true"] #detail #tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}body #detail #tabs button{min-height:58px!important}body #landing{gap:22px!important}body #pairs button{min-height:128px}}
 @media(min-width:700px) and (orientation:landscape){body main{padding:16px 24px!important}body #app:not([hidden]){gap:12px 22px!important}body :is(#list,#detail){padding:clamp(18px,3vw,36px)!important}body #landing{padding:clamp(18px,3vw,40px)!important}}
+</style><style id="petite-motion-v12">
+@keyframes petite-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes petite-soft{from{opacity:0}to{opacity:1}}
+@keyframes petite-pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+body #landing:not([hidden]),body #list:not([hidden]),body #detail:not([hidden]){animation:petite-enter .38s cubic-bezier(.22,.7,.25,1) both}
+body #landing .intro,body #landing .frontLinks{animation:petite-enter .48s ease-out both}
+body #landing .frontLinks{animation-delay:80ms}
+body #pairs button,body #detail #tabs button,body #detail .recordtools button,body #nav button,body #roomSwitch button,body .letter-index-envelope,body .reader-index button{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+body #pairs button{animation:petite-enter .32s ease-out both}
+body #pairs button:nth-of-type(2){animation-delay:40ms}body #pairs button:nth-of-type(3){animation-delay:80ms}body #pairs button:nth-of-type(4){animation-delay:120ms}
+body #detail #sectionIntro,body #detail .pair-summary{animation:petite-enter .35s ease-out both}
+body #entries>article,body #entries>.story-stream,body #entries .reader-paper> .story-stream:not(.full-life-stream),body #entries .letter-reader>.royal-reading-scene,body #entries .letter-reader>.letter-reading-paper{animation:petite-enter .28s ease-out both}
+body #entries .letter-index-envelope{animation:petite-soft .22s ease-out both}
+body #entries .royal-open-button{transition:filter .2s ease,opacity .2s ease}
+body dialog[open]:not(.archive-fullscreen){animation:petite-pop .24s ease-out both}
+body dialog[open]::backdrop{animation:petite-soft .2s ease-out both}
+body button:active:not(:disabled){scale:.98;transition:scale .1s ease}
+body :is(input,textarea,select){transition:border-color .18s ease,box-shadow .18s ease}
+body :is(input,textarea,select):focus-visible{outline:2px solid color-mix(in srgb,var(--ui-accent,#837196) 45%,transparent);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){body #pairs button:hover{transform:translateY(-3px);box-shadow:0 8px 24px #49395212!important}body #detail #tabs button:hover,body #nav button:hover,body .reader-index button:hover,body .letter-index-envelope:hover{background:var(--ui-soft,#f0eaf5)!important}body #entries .royal-open-button:hover{filter:brightness(1.04)}}
+body .archive-export-host *,body .archive-fullscreen *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){body #landing,body #list,body #detail,body #app *,body dialog,body dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}body button:active{scale:1}}
 </style>
