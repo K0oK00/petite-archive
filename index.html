@@ -1868,7 +1868,7 @@ body #app #detail #sectionIntro:empty{display:none!important}
 html.archive-phone body main{padding:7px!important}
 html.archive-phone body main>header{padding:9px 11px!important}
 html.archive-phone body main>header h1{font-size:23px!important;line-height:1.2!important}
-html.archive-phone body #app:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;gap:7px!important}
+html.archive-phone body #app:not([hidden]),html.archive-phone body:has(#detail:not([hidden]) #entries.reader-full) #app:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;gap:7px!important}
 html.archive-phone body #app>.petite-sitebar{grid-area:1/1!important;top:0!important;z-index:10!important;max-height:55dvh!important;padding:5px!important;gap:4px!important}
 html.archive-phone body #app>:is(#landing,#list,#detail):not([hidden]){grid-area:2/1!important;min-width:0!important;padding:8px!important}
 html.archive-phone body #app.sidebar-mini>.petite-sitebar>:not(#petiteSideToggle,#pairQuickNav,#petitePairNav){display:none!important}
