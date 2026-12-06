@@ -1206,4 +1206,15 @@ body #app :is(#legacyHomeControls,#archiveInternalControls)[hidden]{display:none
 body #app #landing:not([hidden]){animation:none!important;transform:none!important}
 body #app #landing>.petite-hero-v35{contain:paint}
 body #app #landing>.petite-hero-v35{margin-top:0!important}
+@media (min-width:700px) and (orientation:landscape){
+  body #app:has(>#landing:not([hidden])){min-height:0;gap:14px!important}
+  body #app>#landing:not([hidden]){
+    grid-area:1/2!important;
+    grid-template:none!important;
+    min-height:0!important;
+    padding:clamp(15px,2.2vw,30px)!important;
+    contain:paint;
+  }
+  body #app>#landing>#roomLabel{grid-area:auto!important}
+}
 </style>
