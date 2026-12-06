@@ -490,17 +490,67 @@ async function refresh(){clearPrivateImages();const d=check(await db.auth.getSes
 let pairRequest;
 $('prefs').querySelector('summary').addEventListener('click',event=>{event.preventDefault();$('archiveSettingsDialog').showModal()});
 let selectedCategory='';
-$('deleteArchivePair').onclick=run(async()=>{
- const current=pair;
- if(!current||current.owner_id!==user?.id||$('detail').hidden)return;
- if(!confirm('“'+current.title+'” 페어와 그 안의 기록을 삭제할까? 삭제하면 복구할 수 없어.'))return;
- const button=$('deleteArchivePair');
+async function deleteOwnedPair(current,button){
+ if(!current||current.owner_id!==user?.id)return false;
+ const ownerId=user.id;
+ if(!confirm('“'+current.title+'” 페어와 그 안의 기록을 삭제할까? 삭제하면 복구할 수 없어.'))return false;
  button.disabled=true;
  try{
-  check(await db.from('pairs').delete().eq('id',current.id).eq('owner_id',user.id).select('id').single());
-  if(pair?.id===current.id){pair=null;if(!$('detail').hidden)await list()}
+  check(await db.from('pairs').delete().eq('id',current.id).eq('owner_id',ownerId).select('id').single());
  }finally{button.disabled=false}
+ return true;
+}
+$('deleteArchivePair').onclick=run(async()=>{
+ const current=pair;
+ if($('detail').hidden||!await deleteOwnedPair(current,$('deleteArchivePair')))return;
+ if(pair?.id===current.id){pair=null;if(!$('detail').hidden)await list()}
 });
+function showPairCardMenu(p){
+ if(p.owner_id!==user?.id||$('pairCardMenu'))return;
+ const menu=node('dialog','');menu.id='pairCardMenu';menu.setAttribute('aria-labelledby','pairCardMenuTitle');
+ const title=node('h2',p.title);title.id='pairCardMenuTitle';
+ const remove=node('button','페어 삭제'),close=node('button','닫기'),error=node('p','');
+ const actions=node('div','');actions.className='pair-card-menu-actions';
+ remove.type=close.type='button';close.autofocus=true;close.onclick=()=>menu.close();
+ error.setAttribute('role','status');
+ remove.onclick=async()=>{
+  error.textContent='';
+  try{
+   if(!await deleteOwnedPair(p,remove))return;
+   menu.close();
+   if(pair?.id===p.id)pair=null;
+   if(!$('list').hidden)await list();
+   else if(!$('landing').hidden)await front();
+  }catch(err){if(menu.open)error.textContent=err.message||String(err);else msg(err.message||String(err))}
+ };
+ actions.append(close,remove);menu.append(title,actions,error);
+ menu.addEventListener('close',()=>menu.remove(),{once:true});
+ document.body.append(menu);menu.showModal();
+}
+function enablePairCardMenu(card,p){
+ card.classList.add('pair-card-has-menu');
+ let press,timer,suppressClick=false;
+ function cancelPress(){clearTimeout(timer);press=null}
+ function openMenu(){cancelPress();suppressClick=true;showPairCardMenu(p)}
+ card.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  cancelPress();suppressClick=false;
+  press={id:event.pointerId,x:event.clientX,y:event.clientY};
+  timer=setTimeout(()=>{if(card.isConnected)openMenu()},520);
+ });
+ card.addEventListener('pointermove',event=>{
+  if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)cancelPress();
+ });
+ for(const type of ['pointerup','pointercancel','pointerleave'])card.addEventListener(type,cancelPress);
+ card.addEventListener('contextmenu',event=>{event.preventDefault();openMenu()});
+ card.addEventListener('keydown',event=>{
+  if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();openMenu()}
+  else suppressClick=false;
+ });
+ card.addEventListener('click',event=>{
+  if(suppressClick){event.preventDefault();event.stopImmediatePropagation();suppressClick=false}
+ },true);
+}
 function fillCategorySelect(select,rows,label){
  select.replaceChildren(new Option(label,''));
  for(const row of rows)select.append(new Option(row.name,row.id));
@@ -687,7 +737,7 @@ function petitePairCard(p){
  const palette=Array.isArray(t.uiPalette)?t.uiPalette:[];const valid=v=>/^#[0-9a-f]{6}$/i.test(v||'');const royal=p.id==='99218b68-7440-4747-8bb2-b4b5be5df612';
  visual.style.setProperty('--card-tint',valid(palette[1])?palette[1]:royal?'#e6deed':'#f2dfe8');visual.style.setProperty('--card-ink',valid(palette[0])?palette[0]:royal?'#756181':'#9b7185');
  if(urls.length){for(const url of urls){const im=document.createElement('img');archiveImageSrc(im,url);im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.addEventListener('error',()=>im.remove(),{once:true});visual.append(im)}}else{const m=node('span','✧');m.className='petite-card-monogram';visual.append(m)}
- const info=node('div','');info.className='petite-card-info';const title=node('strong',p.title);info.append(title);if(t.description)info.append(node('span',t.description));if(t.tags)info.append(node('small',t.tags));if(t.favorite){const star=node('span','♡');star.className='petite-card-favorite';visual.append(star)}b.append(visual,info);b.onclick=run(()=>{filter='all';return open(p)});return b;
+ const info=node('div','');info.className='petite-card-info';const title=node('strong',p.title);info.append(title);if(t.description)info.append(node('span',t.description));if(t.tags)info.append(node('small',t.tags));if(t.favorite){const star=node('span','♡');star.className='petite-card-favorite';visual.append(star)}b.append(visual,info);if(p.owner_id===user?.id)enablePairCardMenu(b,p);b.onclick=run(()=>{filter='all';return open(p)});return b;
 }
 function renderHomeShelf(rows){
  const root=$('homePairShelf');if(!root)return;root.replaceChildren();const h=node('div','');h.className='petite-shelf-heading';h.append(node('strong','Collections / 페어 모음'));const more=node('button','전체 보기 ›');more.type='button';more.onclick=run(()=>jump('all'));h.append(more);root.append(h);const grid=node('div','');grid.className='petite-shelf-grid';for(const p of rows.slice(0,6))grid.append(petitePairCard(p));if(!rows.length)grid.append(node('p','아직 등록된 페어가 없어.'));root.append(grid)
@@ -1634,4 +1684,11 @@ body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize:is(.resiz
 body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize.resize-bottom-left{left:0!important;right:auto!important;cursor:nesw-resize}
 body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize.resize-bottom-right{left:auto!important;right:0!important;cursor:nwse-resize}
 body #app :is(#landing,#detail)>.petite-hero-v35>.petite-image-change-v44{bottom:40px!important}
+</style><style id="pair-card-menu-style">
+.pair-card-has-menu{touch-action:pan-y;-webkit-touch-callout:none;user-select:none}
+#pairCardMenu{width:min(360px,calc(100vw - 24px));padding:18px;border:1px solid var(--petite-border);border-radius:14px;background:var(--ui-surface,#fff);color:var(--ui-ink,#423946)}
+#pairCardMenu::backdrop{background:#261c2a55}
+#pairCardMenu h2{margin:0 0 12px;font-size:18px;overflow-wrap:anywhere}
+.pair-card-menu-actions{display:flex;justify-content:flex-end;gap:8px}
+#pairCardMenu [role=status]:empty{display:none}
 </style>
