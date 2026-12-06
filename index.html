@@ -1566,3 +1566,30 @@ body #app.archive-guest>.petite-sitebar :is(#landingBack,#privateRoom,#prefs,.pe
 #categoryManage form{margin:8px 0}
 #categoryManage summary{cursor:pointer}
 </style>
+
+<style id="archive-banner-resize">
+/* Keep controls inside the banner and restore the touch targets. */
+body #app :is(#landing,#detail)>.petite-hero-v35.petite-widget-v39>.petite-widget-resize{
+  display:grid!important;
+  place-items:center;
+  width:30px!important;
+  height:30px!important;
+  background:var(--ui-surface,#fff)!important;
+  border:1px solid var(--petite-border,#e7dce6)!important;
+  color:var(--ui-ink,#423946)!important;
+}
+body #app :is(#landing,#detail)>.petite-hero-v35.petite-widget-v39:is(:hover,:focus-within,.widget-moving)>.petite-widget-resize{
+  opacity:1!important;
+}
+body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize:is(.resize-left,.resize-right){
+  transform:translateY(-50%)!important;
+}
+body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize.resize-bottom{
+  transform:translateX(-50%)!important;
+}
+@media (any-pointer:coarse){
+  body #app :is(#landing,#detail)>.petite-hero-v35.petite-widget-v39>.petite-widget-resize{
+    opacity:.85!important;
+  }
+}
+</style>
