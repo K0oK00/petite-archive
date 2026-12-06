@@ -541,8 +541,14 @@ accountPhoto.addEventListener('error',()=>{accountPhoto.hidden=true});
 accountAvatar.append(accountMark,accountPhoto);
 const accountName=node('span','');
 accountName.className='archive-profile-name';
-accountButton.append(accountAvatar,accountName);
-document.querySelector('.petite-sitebar').append(accountButton);
+const accountHandle=node('span','');
+accountHandle.className='archive-profile-handle';
+accountHandle.hidden=true;
+const accountIdentity=node('span','');
+accountIdentity.className='archive-profile-identity';
+accountIdentity.append(accountName,accountHandle);
+accountButton.append(accountAvatar,accountIdentity);
+document.querySelector('.petite-sitebar').prepend(accountButton);
 
 function syncProfileButton(){
  const profile=user?.user_metadata?.archive_profile||{};
@@ -552,6 +558,9 @@ function syncProfileButton(){
  accountButton.setAttribute('aria-label',name?label+' · '+name:label);
  accountMark.textContent=Array.from(name)[0]||'P';
  accountName.textContent=name||label;
+ const handle=(profile.handle||'').trim().replace(/^@+\s*/,'');
+ accountHandle.textContent=handle?'@'+handle:'';
+ accountHandle.hidden=!handle;
  accountPhoto.hidden=true;
  archiveImageSrc(accountPhoto,profile.avatar||'');
 }
@@ -1381,7 +1390,7 @@ body #app.sidebar-mini>.petite-sitebar .petite-room-group>[data-view]{
 
 <style id="archive-sidebar-profile">
 body #app>.petite-sitebar>#archiveAccountButton{
-  order:10!important;
+  order:-2!important;
   display:flex!important;
   flex-direction:row!important;
   align-items:center!important;
@@ -1389,9 +1398,9 @@ body #app>.petite-sitebar>#archiveAccountButton{
   gap:8px!important;
   width:100%!important;
   min-width:0!important;
-  min-height:44px!important;
-  margin:5px 0 0!important;
-  padding:6px 7px!important;
+  min-height:60px!important;
+  margin:0!important;
+  padding:5px 6px!important;
   background:transparent!important;
   border:1px solid transparent!important;
   border-radius:9px!important;
@@ -1405,9 +1414,9 @@ body #app>.petite-sitebar .archive-profile-avatar{
   position:relative;
   display:grid;
   place-items:center;
-  flex:0 0 30px;
-  width:30px;
-  height:30px;
+  flex:0 0 var(--profile-avatar-size,48px);
+  width:var(--profile-avatar-size,48px);
+  height:var(--profile-avatar-size,48px);
   overflow:hidden;
   border-radius:50%;
   border:1px solid var(--petite-border);
@@ -1423,17 +1432,37 @@ body #app>.petite-sitebar .archive-profile-avatar img{
   object-fit:cover;
 }
 body #app>.petite-sitebar .archive-profile-avatar img[hidden]{display:none!important}
-body #app>.petite-sitebar .archive-profile-name{
+body #app>.petite-sitebar .archive-profile-identity{
+  display:grid;
+  gap:2px;
+  flex:1;
+  min-width:0;
+}
+body #app>.petite-sitebar :is(.archive-profile-name,.archive-profile-handle){
   min-width:0;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
   color:var(--ui-ink);
-  font:500 12px/1.4 var(--ui-font);
+  font:600 13px/1.3 var(--ui-font);
+}
+body #app>.petite-sitebar .archive-profile-handle{
+  font:400 11px/1.3 var(--ui-font);
+  color:color-mix(in srgb,var(--ui-ink) 80%,var(--ui-surface));
+}
+@media(max-width:699px){
+  body #app>.petite-sitebar>#archiveAccountButton{
+    --profile-avatar-size:40px;
+    gap:5px!important;
+    min-height:52px!important;
+    padding-inline:3px!important;
+  }
 }
 body #app.sidebar-mini>.petite-sitebar>#archiveAccountButton{
+  --profile-avatar-size:28px;
+  min-height:38px!important;
   justify-content:center!important;
   padding:4px 0!important;
 }
-body #app.sidebar-mini>.petite-sitebar .archive-profile-name{display:none}
+body #app.sidebar-mini>.petite-sitebar .archive-profile-identity{display:none}
 </style>
