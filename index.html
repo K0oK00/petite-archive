@@ -1417,7 +1417,7 @@ body #app.sidebar-mini>.petite-sitebar button[data-side-icon]::before{content:at
 body #app.sidebar-mini>.petite-sitebar #prefs{display:none!important}
 body #app>.petite-sitebar #petiteSideToggle{align-items:center!important;font-size:15px!important;background:var(--ui-soft)!important}
 @media(max-width:699px){body #app:not([hidden]),body:has(#detail:not([hidden]) #entries.reader-full) #app:not([hidden]){grid-template-columns:112px minmax(0,1fr)!important;gap:6px!important}body #app.sidebar-mini:not([hidden]){grid-template-columns:42px minmax(0,1fr)!important}body #app>.petite-sitebar{padding:4px!important}body #app>:is(#landing,#list,#detail):not([hidden]){padding:8px!important}body #landing .intro{padding:15px!important}body #landing .intro h2{font-size:clamp(20px,6vw,32px)!important}body #app:not(.sidebar-mini) .petite-shelf-grid,body #app:not(.sidebar-mini) #list #pairs{grid-template-columns:minmax(0,1fr)!important}}
-</style><script>(function(){function init(){const app=document.getElementById('app'),bar=app&&app.querySelector('.petite-sitebar');if(!bar||document.getElementById('petiteSideToggle'))return;const toggle=document.createElement('button');toggle.id='petiteSideToggle';toggle.type='button';bar.prepend(toggle);const icons={'privateRoom':'🔒','sharedRoom':'♡','landingBack':'⌂','home':'▤','logout':'↪'};bar.querySelectorAll('button').forEach(b=>{const icon=icons[b.id]||({all:'▦',favorite:'☆',solo:'♧',shared:'♧'}[b.dataset.view]);if(icon){b.dataset.sideIcon=icon;b.title=b.textContent.trim();b.setAttribute('aria-label',b.title)}});const isArchivePhone=!/iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<600;
+</style><script>(function(){function init(){const app=document.getElementById('app'),bar=app&&app.querySelector('.petite-sitebar');if(!bar||document.getElementById('petiteSideToggle'))return;const toggle=document.createElement('button');toggle.id='petiteSideToggle';toggle.type='button';bar.prepend(toggle);const icons={'privateRoom':'노트','sharedRoom':'♡','landingBack':'⌂','home':'▤','logout':'↪'};bar.querySelectorAll('button').forEach(b=>{const icon=icons[b.id]||({all:'▦',favorite:'☆',solo:'♧',shared:'♧'}[b.dataset.view]);if(icon){b.dataset.sideIcon=icon;b.title=b.textContent.trim();b.setAttribute('aria-label',b.title)}});const isArchivePhone=!/iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<600;
 document.documentElement.classList.toggle('archive-phone',isArchivePhone);
 const isArchiveIPad=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 document.documentElement.classList.toggle('archive-ipad',isArchiveIPad);
@@ -2085,4 +2085,24 @@ html.archive-ipad body #app:not(.sidebar-mini)>.petite-sitebar #petitePairNav .s
  margin:0!important;
 }
 html.archive-ipad body #app:not(.sidebar-mini)>.petite-sitebar .petite-settings-icon{flex:0 0 19px;text-align:center}
+</style>
+<style id="archive-private-notebook-icon">
+/* Draw the notebook cover and two short writing lines in the menu's ink color. */
+body #app>.petite-sitebar #privateRoom[data-side-icon]::before{
+ content:''!important;
+ display:block!important;
+ flex:none!important;
+ width:19px!important;
+ min-width:19px!important;
+ height:18px!important;
+ background:
+  linear-gradient(currentColor,currentColor) 4px 2px/11px 1px,
+  linear-gradient(currentColor,currentColor) 4px 15px/11px 1px,
+  linear-gradient(currentColor,currentColor) 3px 3px/1px 12px,
+  linear-gradient(currentColor,currentColor) 15px 3px/1px 12px,
+  linear-gradient(currentColor,currentColor) 6px 3px/1px 12px,
+  linear-gradient(currentColor,currentColor) 9px 6px/4px 1px,
+  linear-gradient(currentColor,currentColor) 9px 9px/3px 1px;
+ background-repeat:no-repeat;
+}
 </style>
