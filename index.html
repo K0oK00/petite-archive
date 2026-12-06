@@ -1216,49 +1216,22 @@ body #app #landing>.petite-hero-v35{margin-top:0!important}
   }
   body #app>#landing>#roomLabel{grid-area:auto!important}
 }
-@media (min-width:700px) and (orientation:landscape) and (any-pointer:coarse){
+@media (min-width:700px) and (orientation:landscape){
+  body #app:has(>#landing:not([hidden]))>:is(#list,#detail),
+  body #app:has(>#list:not([hidden]))>:is(#landing,#detail){
+    display:none!important;
+  }
+  body #app:has(>:is(#landing,#list):not([hidden]))>:is(#landing,#list,#detail),
+  body #app:has(>:is(#landing,#list):not([hidden])) #detail :is(.pair-summary,#sectionIntro),
+  body #app>#list #pairs>button{
+    animation:none!important;
+    transform:none!important;
+  }
   body #app>#list:not([hidden]){
     grid-area:1/2!important;
     min-height:0!important;
     padding:clamp(15px,2.2vw,30px)!important;
     contain:paint;
   }
-  body #app>#list:not([hidden]),
-  body #app>#list #pairs>button{
-    animation:none!important;
-    transform:none!important;
-  }
 }
 </style>
-<script>
-(() => {
-  if (new URLSearchParams(location.search).get('inspect-square') !== '1') return;
-  const report = document.createElement('pre');
-  report.setAttribute('role', 'status');
-  report.style.cssText = 'position:fixed;inset:auto 12px 12px auto;z-index:2147483647;max-width:90vw;max-height:32vh;overflow:auto;margin:0;padding:10px;border-radius:6px;background:#24202b;color:white;font:12px/1.4 monospace;pointer-events:none;white-space:pre-wrap';
-  report.textContent = '네모 가운데를 한 번 탭해 줘.';
-  document.body.append(report);
-
-  document.addEventListener('click', (event) => {
-    if (!document.querySelector('#app:not([hidden])')) return;
-    if (event.target.closest('.petite-sitebar')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const {clientX: x, clientY: y} = event;
-    const describe = (element) => {
-      const style = getComputedStyle(element);
-      const name = element.localName + (element.id ? '#' + element.id : '') +
-        Array.from(element.classList).slice(0, 3).map((name) => '.' + name).join('');
-      const background = style.backgroundImage === 'none' ? style.backgroundColor : 'background-image';
-      return [name, style.position, 'bg=' + background, 'animation=' + style.animationName].join(' ');
-    };
-    const elements = document.elementsFromPoint(x, y).slice(0, 8);
-    report.textContent = [
-      '네모 위치 ' + Math.round(x) + ', ' + Math.round(y) +
-        ' | 화면 ' + innerWidth + '×' + innerHeight +
-        ' | 확대 ' + (window.visualViewport?.scale ?? 1),
-      ...elements.map(describe),
-    ].join('\n');
-  }, true);
-})();
-</script>
