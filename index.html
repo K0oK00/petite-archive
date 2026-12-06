@@ -528,10 +528,21 @@ const accountButton=node('button','');
 accountButton.id='archiveAccountButton';
 accountButton.type='button';
 accountButton.setAttribute('aria-haspopup','dialog');
+const accountAvatar=node('span','');
+accountAvatar.className='archive-profile-avatar';
+accountAvatar.setAttribute('aria-hidden','true');
 const accountMark=node('span','');
-accountMark.setAttribute('aria-hidden','true');
-accountButton.append(accountMark);
-$('languagebar').append(accountButton);
+const accountPhoto=document.createElement('img');
+accountPhoto.alt='';
+accountPhoto.hidden=true;
+accountPhoto.referrerPolicy='no-referrer';
+accountPhoto.addEventListener('load',()=>{accountPhoto.hidden=false});
+accountPhoto.addEventListener('error',()=>{accountPhoto.hidden=true});
+accountAvatar.append(accountMark,accountPhoto);
+const accountName=node('span','');
+accountName.className='archive-profile-name';
+accountButton.append(accountAvatar,accountName);
+document.querySelector('.petite-sitebar').append(accountButton);
 
 function syncProfileButton(){
  const profile=user?.user_metadata?.archive_profile||{};
@@ -540,9 +551,9 @@ function syncProfileButton(){
  accountButton.title=name||label;
  accountButton.setAttribute('aria-label',name?label+' · '+name:label);
  accountMark.textContent=Array.from(name)[0]||'P';
- const hasImage=validArchiveImage(profile.avatar);
- accountButton.classList.toggle('has-avatar',hasImage);
- archiveImageBg(accountButton,hasImage?profile.avatar:'');
+ accountName.textContent=name||label;
+ accountPhoto.hidden=true;
+ archiveImageSrc(accountPhoto,profile.avatar||'');
 }
 accountButton.onclick=run(async()=>{if(!user)return;const current=check(await db.from('archive_access').select('approved').eq('user_id',user.id).single());if(!current.approved){await refresh();return}const dlg=document.createElement('dialog');dlg.className='archive-account-dialog';const m=user.user_metadata||{},p=m.archive_profile||{};const heading=node('h2','Account · 내 계정');const close=node('button','닫기');close.type='button';close.onclick=()=>dlg.close();const banner=node('div','');banner.className='account-banner';if(validArchiveImage(p.banner))archiveImageBg(banner,p.banner);const avatar=node('div','');avatar.className='account-avatar';if(validArchiveImage(p.avatar))archiveImageBg(avatar,p.avatar);else avatar.textContent='♙';dlg.append(heading,banner,avatar,node('p',p.nickname||'닉네임 미설정'),node('p',user.email||''),node('small','가입일 · '+new Date(user.created_at).toLocaleDateString()),node('p',user.id===archiveAdmin?'관리자 · Administrator':'승인된 회원'));const fields={};for(const [key,label] of [['nickname','닉네임'],['handle','표시 아이디 (@ID)'],['avatar','프로필 사진 HTTPS 주소'],['banner','프로필 배너 HTTPS 주소'],['bio','한 줄 소개'],['status','상태 메시지'],['color','프로필 테마색']]){const l=node('label',label),input=document.createElement('input');input.value=p[key]||'';input.maxLength=['avatar','banner'].includes(key)?2048:120;if(key==='color'){input.type='color';input.value=/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:'#c9b6d4'}fields[key]=input;l.append(input);dlg.append(l);if(['avatar','banner'].includes(key))galleryPicker(input,null,()=> 'user/'+user.id)}const save=node('button','프로필 저장');save.onclick=run(async()=>{const profile=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));for(const k of ['avatar','banner'])if(profile[k]&&!privateImagePath(profile[k])&&!/^https:\/\//i.test(profile[k]))throw Error('HTTPS 이미지 주소를 입력해 줘.');user=check(await db.auth.updateUser({data:{archive_profile:profile}})).user;syncProfileButton();dlg.close();msg('프로필을 저장했어.')});dlg.append(save);
 const pw=document.createElement('input');pw.type='password';pw.placeholder='새 비밀번호 (6자 이상)';const change=node('button','비밀번호 변경');change.onclick=run(async()=>{if(pw.value.length<6)throw Error('비밀번호는 6자 이상이어야 해.');check(await db.auth.updateUser({password:pw.value}));pw.value='';msg('비밀번호를 변경했어.')});dlg.append(pw,change);
@@ -1368,35 +1379,61 @@ body #app.sidebar-mini>.petite-sitebar .petite-room-group>[data-view]{
 }
 </style>
 
-<style id="archive-profile-trigger">
-body main>header #languagebar{
+<style id="archive-sidebar-profile">
+body #app>.petite-sitebar>#archiveAccountButton{
+  order:10!important;
   display:flex!important;
-  align-items:center;
-  gap:10px;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:44px!important;
+  margin:5px 0 0!important;
+  padding:6px 7px!important;
+  background:transparent!important;
+  border:1px solid transparent!important;
+  border-radius:9px!important;
+  text-align:left!important;
 }
-body main>header #archiveAccountButton{
-  display:none;
-  pointer-events:auto;
-  flex:0 0 36px;
-  width:36px;
-  height:36px;
-  min-width:36px;
-  box-sizing:border-box;
-  padding:0;
-  margin:0;
+body #app>.petite-sitebar>#archiveAccountButton:is(:hover,:active,:focus-visible){
+  background:var(--ui-soft)!important;
+  border-color:var(--petite-border)!important;
+}
+body #app>.petite-sitebar .archive-profile-avatar{
+  position:relative;
+  display:grid;
   place-items:center;
-  border:1px solid var(--petite-border);
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  overflow:hidden;
   border-radius:50%;
-  background-color:var(--ui-soft);
-  background-size:cover;
-  background-position:center;
+  border:1px solid var(--petite-border);
+  background:var(--ui-soft);
   color:var(--ui-accent);
-  font:600 14px/1 var(--ui-font);
+  font:600 13px/1 var(--ui-font);
 }
-body:has(#app:not([hidden])) main>header #archiveAccountButton{display:grid}
-body main>header #archiveAccountButton.has-avatar>span{visibility:hidden}
-body main>header #archiveAccountButton:is(:hover,:focus-visible,:active){
-  outline:2px solid var(--ui-accent);
-  outline-offset:2px;
+body #app>.petite-sitebar .archive-profile-avatar img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
 }
+body #app>.petite-sitebar .archive-profile-avatar img[hidden]{display:none!important}
+body #app>.petite-sitebar .archive-profile-name{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--ui-ink);
+  font:500 12px/1.4 var(--ui-font);
+}
+body #app.sidebar-mini>.petite-sitebar>#archiveAccountButton{
+  justify-content:center!important;
+  padding:4px 0!important;
+}
+body #app.sidebar-mini>.petite-sitebar .archive-profile-name{display:none}
 </style>
