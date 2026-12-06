@@ -1218,10 +1218,20 @@ body #app #landing>.petite-hero-v35{margin-top:0!important}
   body #app>#landing>#roomLabel{grid-area:auto!important}
 }
 /* Keep touch landscape page shells out of animated paint layers. */
-@media (min-width:700px) and (orientation:landscape) and (pointer:coarse){
+@media (min-width:700px) and (orientation:landscape) and (any-pointer:coarse){
+  body #app>:is(#landing,#list,#detail):not([hidden]),
+  body #app :is(.archive-enter,.archive-slide),
+  body #app #pairs button,
+  body #app #detail :is(.pair-summary,#sectionIntro),
+  body #app #entries>article,
+  body #app #entries>.story-stream,
+  body #app #entries .reader-paper>.story-stream:not(.full-life-stream),
+  body #app #entries .letter-reader>:is(.royal-reading-scene,.letter-reading-paper),
+  body #app #entries .letter-index-envelope{
+    animation:none!important;
+  }
   body #app>:is(#landing,#list,#detail):not([hidden]),
   body #app #detail :is(.pair-summary,#sectionIntro){
-    animation:none!important;
     transform:none!important;
   }
 }
