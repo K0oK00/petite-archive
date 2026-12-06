@@ -1217,4 +1217,12 @@ body #app #landing>.petite-hero-v35{margin-top:0!important}
   }
   body #app>#landing>#roomLabel{grid-area:auto!important}
 }
+/* Keep touch landscape page shells out of animated paint layers. */
+@media (min-width:700px) and (orientation:landscape) and (pointer:coarse){
+  body #app>:is(#landing,#list,#detail):not([hidden]),
+  body #app #detail :is(.pair-summary,#sectionIntro){
+    animation:none!important;
+    transform:none!important;
+  }
+}
 </style>
