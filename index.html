@@ -1419,6 +1419,8 @@ body #app>.petite-sitebar #petiteSideToggle{align-items:center!important;font-si
 @media(max-width:699px){body #app:not([hidden]),body:has(#detail:not([hidden]) #entries.reader-full) #app:not([hidden]){grid-template-columns:112px minmax(0,1fr)!important;gap:6px!important}body #app.sidebar-mini:not([hidden]){grid-template-columns:42px minmax(0,1fr)!important}body #app>.petite-sitebar{padding:4px!important}body #app>:is(#landing,#list,#detail):not([hidden]){padding:8px!important}body #landing .intro{padding:15px!important}body #landing .intro h2{font-size:clamp(20px,6vw,32px)!important}body #app:not(.sidebar-mini) .petite-shelf-grid,body #app:not(.sidebar-mini) #list #pairs{grid-template-columns:minmax(0,1fr)!important}}
 </style><script>(function(){function init(){const app=document.getElementById('app'),bar=app&&app.querySelector('.petite-sitebar');if(!bar||document.getElementById('petiteSideToggle'))return;const toggle=document.createElement('button');toggle.id='petiteSideToggle';toggle.type='button';bar.prepend(toggle);const icons={'privateRoom':'🔒','sharedRoom':'♡','landingBack':'⌂','home':'▤','logout':'↪'};bar.querySelectorAll('button').forEach(b=>{const icon=icons[b.id]||({all:'▦',favorite:'☆',solo:'♧',shared:'♧'}[b.dataset.view]);if(icon){b.dataset.sideIcon=icon;b.title=b.textContent.trim();b.setAttribute('aria-label',b.title)}});const isArchivePhone=!/iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<600;
 document.documentElement.classList.toggle('archive-phone',isArchivePhone);
+const isArchiveIPad=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+document.documentElement.classList.toggle('archive-ipad',isArchiveIPad);
 const sidebarKey=isArchivePhone?'petite-phone-menu-mini':'petite-sidebar-mini';
 let mini=isArchivePhone||matchMedia('(max-width:699px)').matches;
 try{const v=localStorage.getItem(sidebarKey);if(v!==null)mini=v==='1'}catch(e){}
@@ -2004,4 +2006,42 @@ html.archive-phone body #app.pair-navigation #pairListBack{justify-self:start}
 html.archive-phone body #app.pair-navigation #pairSpaceToggle{justify-self:end}
 html.archive-phone body #app.pair-navigation #pairQuickNav button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 html.archive-phone body #app.pair-navigation #pairSpaceToggle[aria-expanded="true"] .pair-quick-phone{text-decoration:underline;text-underline-offset:3px}
+</style>
+<style id="archive-ipad-pair-utility">
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar>#pairQuickNav{
+ grid-template-columns:minmax(0,1fr);
+ gap:0;
+ margin:3px 0 4px;
+ padding:0 3px 5px;
+ border-bottom:1px solid var(--petite-border,#e8dee8);
+}
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar #pairQuickNav button{
+ width:100%!important;
+ margin:0!important;
+ padding:4px 8px!important;
+ border:0!important;
+ box-shadow:none!important;
+ background:transparent!important;
+ color:var(--ui-ink,#39313b)!important;
+ text-align:left!important;
+ line-height:1.35!important;
+}
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar #pairListBack{
+ min-height:39px!important;
+ font-size:14px!important;
+ font-weight:650!important;
+}
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar #pairSpaceToggle{
+ min-height:34px!important;
+ font-size:12px!important;
+ font-weight:400!important;
+ padding-left:19px!important;
+}
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar #pairSpaceToggle[aria-expanded="true"]{
+ color:var(--ui-accent,#705769)!important;
+}
+html.archive-ipad body #app.pair-navigation:not(.sidebar-mini)>.petite-sitebar #pairQuickNav button:focus-visible{
+ outline:2px solid currentColor;
+ outline-offset:-2px;
+}
 </style>
