@@ -1180,7 +1180,9 @@ body #app #detail .pair-summary{grid-template-rows:none!important;grid-auto-rows
 body #app #detail .pair-summary>#pairCover:empty{display:none!important}
 body #app #detail .pair-summary>#pairStage{grid-row:auto!important}
 </style><style id="archive-account-v47">
-body #app[hidden],body #approvalWait[hidden],body #login[hidden],body #app #detail[hidden]{display:none!important}
+body #app[hidden],body #approvalWait[hidden],body #login[hidden],
+body #app>:is(#landing,#list,#detail)[hidden]{display:none!important}
+body:not(.pair-open) #app #detail{display:none!important}
 body #approvalWait:not([hidden]),body #login:not([hidden]){max-width:420px;margin:40px auto;padding:28px;border:1px solid var(--petite-border,#e6dbe9);border-radius:16px;background:var(--ui-surface,#fff);text-align:center}
 body #app>.petite-sitebar>#archiveAccountButton{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important;margin-top:auto!important}
 body #archiveAccountButton>span:first-child{font-size:22px!important;line-height:1.3!important}
@@ -1200,5 +1202,7 @@ body #app .petite-widget-v39>.petite-widget-resize{appearance:none!important;-we
 body #app #landing>.petite-hero-v35{isolation:isolate!important;z-index:0!important;flex-shrink:0!important}
 </style><style id="petite-landing-spacing">
 body #app #landing:not([hidden]){gap:16px!important}
+body #app:has(>#landing:not([hidden]))>:is(#list,#detail){display:none!important}
+body #app #landing.archive-enter{animation:none!important}
 body #app #landing>.petite-hero-v35{margin-top:0!important}
 </style>
