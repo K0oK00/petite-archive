@@ -1889,7 +1889,12 @@ html.archive-phone body #app>.petite-sitebar .petite-room-group{min-width:0}
 <style id="archive-phone-compact-details">
 html.archive-phone body #app>.petite-sitebar button[aria-current="page"],
 html.archive-phone body #app>.petite-sitebar #roomSwitch :is(#sharedRoom,#privateRoom):is([aria-current="page"],:active){
- box-shadow:inset 0 -3px 0 var(--ui-accent)!important;
+ background:color-mix(in srgb,var(--ui-accent,#705769) 10%,var(--ui-surface,#fff))!important;
+ color:var(--ui-ink,#39313b)!important;
+ box-shadow:none!important;
+ border-color:transparent!important;
+ border-radius:7px!important;
+ font-weight:650!important;
 }
 html.archive-phone body #app>.petite-sitebar #nav button.active{border-left-color:transparent!important}
 html.archive-phone body #app>.petite-sitebar>#petiteSideToggle{min-height:32px!important;padding:4px 10px!important}
@@ -1960,4 +1965,14 @@ html.archive-phone body #app.pair-navigation>.petite-sitebar #petitePairNav butt
  word-break:keep-all;
  overflow-wrap:anywhere;
 }
+</style>
+<style id="archive-phone-selected-tab">
+html.archive-phone body #app.pair-navigation>.petite-sitebar #petitePairNav button[aria-current="page"]{
+ background:color-mix(in srgb,var(--ui-accent,#705769) 10%,var(--ui-surface,#fff))!important;
+ color:var(--ui-ink,#39313b)!important;
+ box-shadow:none!important;
+ border:0!important;
+}
+html.archive-phone body #app.pair-navigation>.petite-sitebar #petitePairNav button[aria-current="page"]>.tab-title-ko{font-weight:650!important}
+html.archive-phone body #app.pair-navigation>.petite-sitebar #petitePairNav button:active{opacity:.82}
 </style>
