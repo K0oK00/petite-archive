@@ -1775,3 +1775,26 @@ body #app .shared-room-categories button{min-height:46px;padding:8px 12px;overfl
 #soloCategories form{margin:8px 0}
 #soloCategories summary{cursor:pointer}
 </style>
+<style id="archive-sidebar-no-overlap">
+/* Scroll the sidebar rather than shrinking navigation groups into each other. */
+body #app>.petite-sitebar{
+  flex-flow:column nowrap!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+body #app>.petite-sitebar>*,
+body #app>.petite-sitebar :is(#nav,#roomSwitch,.petite-room-group,.petite-collection-nav)>*{
+  flex-shrink:0!important;
+}
+body #app>.petite-sitebar>:is(#nav,#petitePairNav),
+body #app>.petite-sitebar #roomSwitch{
+  position:static!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:max-content!important;
+}
+body #app>.petite-sitebar>#home{
+  display:none!important;
+}
+</style>
