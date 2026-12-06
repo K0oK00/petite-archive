@@ -1036,4 +1036,36 @@ body .hero-day[data-align=left]{left:10px;right:auto}body .hero-day[data-align=c
 body #app #detail.story-focus>.petite-hero-v35{display:none!important}
 body #app>.petite-sitebar #prefs details[open]{max-height:none!important;overflow:visible!important}
 @media(max-width:699px){body #app :is(#landing,#detail)>.petite-hero-v35:not([hidden]){max-height:240px!important}}
-</style><script>(function(){function init(){const bar=document.querySelector('.petite-sitebar'),tabs=document.getElementById('tabs'),detail=document.getElementById('detail');if(!bar||!tabs||!detail)return;const nav=document.createElement('div');nav.id='petitePairNav';bar.insertBefore(nav,document.getElementById('prefs'));function sync(){nav.hidden=detail.hidden;nav.replaceChildren();if(detail.hidden)return;const icons=['▤','✉','♙','✎','⌛','♧','✉','◇','▧','☷'];Array.from(tabs.children).forEach((b,i)=>{const c=document.createElement('button');c.type='button';c.textContent=b.textContent;c.title=b.textContent;c.className=b.className;c.dataset.icon=icons[i]||'·';c.onclick=()=>b.click();nav.append(c)})}new MutationObserver(sync).observe(tabs,{childList:true,subtree:true,attributes:true});new MutationObserver(sync).observe(detail,{attributes:true,attributeFilter:['hidden']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();</script>
+</style><script>(function(){function init(){const bar=document.querySelector('.petite-sitebar'),tabs=document.getElementById('tabs'),detail=document.getElementById('detail');if(!bar||!tabs||!detail)return;const nav=document.createElement('div');nav.id='petitePairNav';bar.insertBefore(nav,document.getElementById('prefs'));function sync(){nav.hidden=detail.hidden;nav.replaceChildren();if(detail.hidden)return;const icons=['▤','✉','♙','✎','⌛','♧','✉','◇','▧','☷'];Array.from(tabs.children).forEach((b,i)=>{const c=document.createElement('button');c.type='button';c.textContent=b.textContent;c.title=b.textContent;c.className=b.className;c.dataset.icon=icons[i]||'·';c.onclick=()=>b.click();nav.append(c)})}new MutationObserver(sync).observe(tabs,{childList:true,subtree:true,attributes:true});new MutationObserver(sync).observe(detail,{attributes:true,attributeFilter:['hidden']});sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();</script><style id="petite-clean-v36">
+body #app #detail:not([hidden]),body.pair-open[data-royal-archive="true"] #app #detail:not([hidden]),body #app #detail:not(.story-focus):not(:has(#entries.reader-full)){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important}
+body #app #detail:not([hidden])>.petite-hero-v35{order:-100!important;flex:none!important}
+body #app #detail:not([hidden])>.pair-summary{order:-90!important}
+body #app #detail:not([hidden])>#pairColorTools{order:-80!important}
+body #app #detail:not([hidden])>#pairMeta{order:-70!important}
+body #app #detail:not([hidden])>#editor{order:-60!important}
+body #app #detail:not([hidden])>#sectionIntro{order:-50!important}
+body #app #detail:not([hidden])>#recordSearch{order:-40!important}
+body #app #detail:not([hidden])>#entries{order:0!important;width:100%!important;min-width:0!important}
+body #app #detail:not([hidden])>:not([hidden]){max-width:100%!important;min-width:0!important;align-self:stretch!important}
+body #app:has(#detail:not([hidden]))>.petite-sitebar :is(#roomSwitch,#nav,#landingBack,#logout,#prefs){display:none!important}
+body #app:not(:has(#detail:not([hidden])))>.petite-sitebar #home{display:none!important}
+body #app:not(:has(#detail:not([hidden])))>.petite-sitebar #petitePairNav{display:none!important}
+body #app>.petite-sitebar #petitePairNav{border:0!important;padding:0!important}
+body #app>.petite-sitebar #petitePairNav button,body #app>.petite-sitebar :is(#nav,#roomSwitch) button,body #app>.petite-sitebar>button{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;min-height:36px!important;font:13px/1.4 var(--ui-font)!important;padding:8px!important}
+body #app>.petite-sitebar #petitePairNav button:before,body #app>.petite-sitebar button[data-side-icon]:before{content:attr(data-icon);font-size:16px!important;flex:none;min-width:18px;text-align:center}
+body #app>.petite-sitebar button[data-side-icon]:before{content:attr(data-side-icon)}
+body #app.sidebar-mini>.petite-sitebar #petitePairNav button,body #app.sidebar-mini>.petite-sitebar :is(#nav,#roomSwitch) button,body #app.sidebar-mini>.petite-sitebar>button:not(#petiteSideToggle){font-size:0!important;gap:0!important;justify-content:center!important;padding:4px!important}
+body #app>.petite-sitebar .ko-sub{font-size:11px!important;letter-spacing:0!important}
+body #app>.petite-sitebar #petiteSideToggle{justify-content:center!important}
+body #app #landing>.frontLinks{display:none!important}
+body #app #landing>.intro{display:none!important}
+body #app #detail .pair-summary{padding:12px 15px!important;box-shadow:none!important}
+body #app #detail #pairColorTools:not(.petite-tools-open){display:none!important}
+body #app #detail #pairColorTools.petite-tools-open{display:flex!important}
+body #app #detail .pair-summary>.panel-kicker{display:none!important}
+body #app #detail .pair-summary>#heading{font-size:clamp(19px,2.8vw,28px)!important}
+body #app #detail.story-focus>.petite-hero-v35{display:none!important}
+body #app>.petite-sitebar #petiteDecorToggle{margin-top:8px!important;border-top:1px solid var(--petite-border)!important}
+body #app:not(:has(#detail:not([hidden])))>.petite-sitebar #petiteDecorToggle{display:none!important}
+@media(max-width:699px){body #app #detail:not([hidden]){gap:8px!important}body #app #detail .pair-summary{padding:9px!important}body #app>.petite-sitebar #petitePairNav button{min-height:34px!important}}
+</style><script>(function(){function init(){const bar=document.querySelector('.petite-sitebar'),tools=document.getElementById('pairColorTools');if(!bar||!tools)return;const b=document.createElement('button');b.id='petiteDecorToggle';b.type='button';b.dataset.sideIcon='⚙';b.textContent='꾸미기 / 装飾';b.title='페어 꾸미기';b.onclick=()=>{const open=tools.classList.toggle('petite-tools-open');b.setAttribute('aria-expanded',String(open));if(open)tools.scrollIntoView({block:'nearest',behavior:'smooth'})};bar.append(b);const detail=document.getElementById('detail');new MutationObserver(()=>{if(detail.hidden)tools.classList.remove('petite-tools-open')}).observe(detail,{attributes:true,attributeFilter:['hidden']});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init()})();</script>
