@@ -275,6 +275,7 @@
       if(point.clientX>=r.right-r.width*.35)return 'right';
       return null;
     }
+    function syncDockWidth(){if(!dockHost)return;const width=state.visible.filter(id=>state.docks[id]).reduce((sum,id)=>sum+size(id).width,0);dockHost.style.setProperty('--petite-banner-room',Math.max(15,100-width)+'%')}
     function setDock(id,side){
       if(side==='left'||side==='right'){
         if(!state.docks[id])state.sizes[id]={...size(id),width:40};
@@ -772,6 +773,7 @@
       card.dataset.tone = hex(tone) ? 'custom' : tone;
       card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
       applyAppearance(id, card);
+      syncDockWidth();
       arrange();
       if(typeOf(id)==='memo')card.querySelector('.widget-memo-text').textContent = (id==='memo'?state.memo:state.memos[id]) || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
@@ -1651,7 +1653,7 @@
         card.dataset.widgetId = id;
         const frame = el('div', '', account ? 'widget-frame can-edit' : 'widget-frame');
         const docked=!!(dockHost&&state.docks[id]);
-        if(docked){frame.classList.add('widget-banner-docked');frame.style.setProperty('--dock-side',state.docks[id]==='left'?' -1':'1')}
+        if(docked){frame.classList.add('widget-banner-docked');frame.style.setProperty('--dock-side',state.docks[id]==='left'?'-1':'1')}
         bindQuickSettings(card, id);
         if (account) {
           const controls = el('div', '', 'widget-card-controls');
@@ -1753,6 +1755,7 @@
         observer?.observe(frame);
         if (account) cleanGestures.push(bindLongPress(frame, card, id));
       }
+      syncDockWidth();
       arrange();
       renderSettings();
     }
@@ -1766,6 +1769,7 @@
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
       for(const frame of dockFrames)frame.remove();dockFrames.clear();
+      dockHost?.style.removeProperty('--petite-banner-room');
     };
   };
 })();
