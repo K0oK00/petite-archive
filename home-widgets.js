@@ -144,33 +144,58 @@
       event.preventDefault();
       closeSettings();
     });
-    settings.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || !event.target.closest('.widget-settings-header') || event.target.closest('button')) return;
-      event.preventDefault();
+    const isSettingsGrip = target => target.closest('.widget-settings-header, .widget-settings-grip') &&
+      !target.closest('button');
+    function startSettingsDrag(id, x, y) {
       const box = settings.getBoundingClientRect();
-      settingsDrag = {
-        id: event.pointerId, startX: event.clientX, startY: event.clientY,
-        left: box.left, top: box.top, width: box.width, height: box.height
-      };
-      settings.setPointerCapture(event.pointerId);
-    });
-    settings.addEventListener('pointermove', event => {
-      if (settingsDrag?.id !== event.pointerId) return;
-      const dx = event.clientX - settingsDrag.startX, dy = event.clientY - settingsDrag.startY;
+      settingsDrag = { id, startX: x, startY: y, left: box.left, top: box.top,
+        width: box.width, height: box.height };
+    }
+    function moveSettingsDrag(id, x, y) {
+      if (settingsDrag?.id !== id) return;
+      const dx = x - settingsDrag.startX, dy = y - settingsDrag.startY;
       if (!settings.classList.contains('is-dragging') && Math.hypot(dx, dy) < 4) return;
       settings.classList.add('is-dragging');
       settingsPositionOverride = paintSettingsPosition({
         left: settingsDrag.left + dx, top: settingsDrag.top + dy
       }, settingsDrag);
-    });
-    const endSettingsDrag = event => {
-      if (settingsDrag?.id !== event.pointerId) return;
+    }
+    function endSettingsDrag(id) {
+      if (settingsDrag?.id !== id) return;
       settingsDrag = null;
       settings.classList.remove('is-dragging');
-    };
-    settings.addEventListener('pointerup', endSettingsDrag);
-    settings.addEventListener('pointercancel', endSettingsDrag);
-    settings.addEventListener('lostpointercapture', endSettingsDrag);
+    }
+    settings.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' || event.button !== 0 || !isSettingsGrip(event.target)) return;
+      event.preventDefault();
+      startSettingsDrag(event.pointerId, event.clientX, event.clientY);
+      settings.setPointerCapture(event.pointerId);
+    });
+    settings.addEventListener('pointermove', event => moveSettingsDrag(event.pointerId, event.clientX, event.clientY));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      settings.addEventListener(type, event => endSettingsDrag(event.pointerId));
+    }
+    settings.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1 || !isSettingsGrip(event.target)) return;
+      event.preventDefault();
+      const touch = event.changedTouches[0];
+      startSettingsDrag('touch-' + touch.identifier, touch.clientX, touch.clientY);
+    }, { passive: false });
+    const activeSettingsTouch = event => Array.from(event.changedTouches).find(
+      touch => 'touch-' + touch.identifier === settingsDrag?.id
+    );
+    settings.addEventListener('touchmove', event => {
+      const touch = activeSettingsTouch(event);
+      if (!touch) return;
+      event.preventDefault();
+      moveSettingsDrag('touch-' + touch.identifier, touch.clientX, touch.clientY);
+    }, { passive: false });
+    for (const type of ['touchend', 'touchcancel']) {
+      settings.addEventListener(type, event => {
+        const touch = activeSettingsTouch(event);
+        if (touch) endSettingsDrag('touch-' + touch.identifier);
+      });
+    }
 
     tools.hidden = true;
     let editing = false;
@@ -762,7 +787,10 @@
       close.setAttribute('aria-label', t('닫기', '閉じる'));
       heading.append(title, close);
       const fields = el('div', '', 'widget-settings-fields');
-      settings.append(heading, fields);
+      const grip = el('div', '', 'widget-settings-grip');
+      grip.title = heading.title;
+      grip.setAttribute('aria-hidden', 'true');
+      settings.append(grip, heading, fields);
       const appearance = state.appearances[id] || {};
       const appearanceGroup = el('div', '', 'widget-theme-controls');
       const baseColors = el('div', '', 'widget-settings-page');

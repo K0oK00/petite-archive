@@ -199,3 +199,13 @@ body #app .widget-settings-visible .widget-edge{pointer-events:none}
 body #app .widget-settings-header{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 body #app .widget-settings-header button{cursor:pointer}
 body #app .widget-settings.is-dragging .widget-settings-header{cursor:grabbing}
+
+body #app .widget-settings-grip{
+ display:grid;place-items:center;height:22px;margin:-8px -7px 0;
+ cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none
+}
+body #app .widget-settings-grip::before{
+ content:'';width:34px;height:4px;border-radius:4px;
+ background:color-mix(in srgb,var(--ui-ink) 40%,transparent)
+}
+body #app .widget-settings.is-dragging .widget-settings-grip{cursor:grabbing}
