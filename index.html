@@ -507,7 +507,6 @@ $('pairOptions').onclick=()=>togglePairOptions();
 function togglePairOptions(){
  const expanded=$('pairColorTools').classList.toggle('petite-tools-open');
  $('pairOptions').setAttribute('aria-expanded',String(expanded));
- $('pairBannerOptions')?.setAttribute('aria-expanded',String(expanded));
  if(expanded)$('pairColorTools').scrollIntoView({block:'nearest',behavior:'instant'});
  else $('pairMeta').hidden=true;
 }
@@ -1163,7 +1162,7 @@ function petiteWidgetsRender(host,banner,d,scope){
  const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,.petite-hero-v35,.petite-photo-widget,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
  const apply=(w)=>{const v=layout[w.dataset.widgetId]||{};w.style.setProperty('--widget-order',Number.isFinite(v.order)?v.order:(w===banner?-100:scope==='pair'?-84:10));w.style.setProperty('--widget-width',Math.max(15,Math.min(100,Number(v.width)||100))+'%');w.style.setProperty('--widget-align',['flex-start','center','flex-end'].includes(v.align)?v.align:'center');w.style.setProperty('align-self',['flex-start','center','flex-end'].includes(v.align)?v.align:'center','important');w.style.setProperty('--widget-height',Number(v.height)>0?Math.max(44,Math.min(600,Number(v.height)))+'px':'');};
  async function persist(){if(scope==='home'){if(!user)return;const saved=user.user_metadata?.petite_home_decor||{};user=check(await db.auth.updateUser({data:{petite_home_decor:{...saved,widgetLayout:layout}}})).user}else{if(pair?.id!==key)return;const theme={...pair.theme,petiteDecor:{...pair.theme?.petiteDecor,widgetLayout:layout}};const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());if(pair?.id===key)pair.theme=result.theme}}
- banner.querySelectorAll(':scope > :is(.petite-image-change-v44,.petite-widget-resize,#pairBannerOptions)').forEach(el=>el.remove());
+ banner.querySelectorAll(':scope > :is(.petite-image-change-v44,.petite-widget-resize)').forEach(el=>el.remove());
  const imageEdit=node('button','');imageEdit.type='button';imageEdit.className='petite-image-change-v44';imageEdit.title='이미지 바꾸기 / 画像を変更';imageEdit.setAttribute('aria-label',imageEdit.title);imageEdit.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg>';
  const canDecorate=!!user&&(scope==='home'||pair?.owner_id===user.id);
  const openEditor=()=>openPetiteBannerEditor(host,banner,d,scope,key,layout);
@@ -1191,10 +1190,9 @@ function petiteWidgetsRender(host,banner,d,scope){
  else{
   const tools=$('pairColorTools');
   tools.querySelector('.pair-banner-image-action')?.remove();
-  $('pairOptions').hidden=!banner.hidden;
+  $('pairOptions').hidden=!canDecorate;
   if(pair?.owner_id===user?.id){
    imageEdit.className='pair-banner-image-action';imageEdit.textContent='배너 이미지 변경';tools.prepend(imageEdit);
-   const options=node('button','⋯');options.id='pairBannerOptions';options.type='button';options.setAttribute('aria-label','페어 옵션');options.setAttribute('aria-controls','pairColorTools');options.setAttribute('aria-expanded',String(tools.classList.contains('petite-tools-open')));options.onclick=togglePairOptions;banner.append(options);
   }else $('pairOptions').hidden=true;
  }
  widgets.forEach(w=>{apply(w);w.classList.add('petite-widget-v39');w.oncontextmenu=e=>e.preventDefault();w.ondragstart=e=>e.preventDefault();
@@ -2241,7 +2239,6 @@ body #app #detail #pairRecordHeader #recordSearch{flex:1 1 145px;width:auto!impo
 body #app #detail.story-focus #pairRecordHeader{display:none!important}
 body #app #detail #sectionIntro{border:0!important}
 body #app #detail #sectionIntro:empty{display:none!important}
-#pairBannerOptions{position:absolute!important;top:8px!important;right:8px!important;width:36px!important;height:34px!important;margin:0!important;padding:0!important;z-index:9;background:var(--ui-surface,#fff)!important;color:var(--ui-ink,#333)!important}
 </style><style id="archive-phone-layout">
 html.archive-phone body main{padding:7px!important}
 html.archive-phone body main>header{padding:9px 11px!important}
