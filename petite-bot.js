@@ -1,0 +1,108 @@
+(()=>{
+'use strict';
+const $=(s,p=document)=>p.querySelector(s);
+const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
+const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b};
+const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}ㄱ-ㅎㅏ-ㅣ\s]/gu,'').replace(/\s+/g,' ').trim();
+const initial='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const vowels='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const tails=' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+function jamo(s,onlyInitial=false){return [...normalize(s).replace(/\s/g,'')].map(ch=>{const d=ch.charCodeAt(0)-44032;if(d<0||d>11171)return ch;const a=initial[Math.floor(d/588)];return onlyInitial?a:a+vowels[Math.floor(d%588/28)]+tails[d%28].trim()}).join('')}
+function similarity(a,b){a=jamo(a);b=jamo(b);if(!a||!b)return 0;const d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let prev=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const old=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old}}return 1-d[b.length]/Math.max(a.length,b.length)}
+function match(text,word){const a=normalize(text),b=normalize(word);if(!b)return 0;if(a===b)return 1;if(a.includes(b))return .94;if(/^[ㄱ-ㅎ]+$/.test(a)&&a.length>1&&jamo(b,true)===a)return .9;if(b.length<2)return 0;const tokens=a.split(' ');return Math.max(...tokens.map(x=>similarity(x,b)),similarity(a,b))*.9}
+const intents={
+ hello:['안녕','안뇽','하이','좋은 아침','왔어','ㅎㅇ','오랜만'],
+ bye:['잘 자','잘자','바이','잘 가','갈게','굿나잇','내일 봐'],
+ food:['밥','먹었어','먹었냐','배고파','뭐 먹','식사','점심','저녁'],
+ tired:['피곤','졸려','잠 와','힘들','지쳤','아파','몸살','쉬고 싶'],
+ upset:['슬퍼','속상','짜증','화나','울고','우울','외로','서러'],
+ happy:['좋아','기뻐','행복','신나','재밌','웃겨','ㅋㅋ','ㅎㅎ'],
+ thanks:['고마워','감사','ㄱㅅ','고맙'],
+ sorry:['미안','잘못했','죄송','사과'],
+ miss:['보고 싶','보고싶','그리워','생각났'],
+ ask:['뭐 해','뭐해','뭐함','어디야','뭐 하','어딨어','왜','어떻게','누구','무슨'],
+ memory:['기억해','기억나','기억하','전에 말','아까 말'],
+ affection:['사랑해','좋아해','좋아하'],
+ agree:['응','ㅇㅇ','그래','알겠','맞아','오케이'],
+ deny:['아니','싫어','안 돼','안돼','ㄴㄴ'],
+};
+const banks={
+ cold:{hello:['왔어?','그래. 왔네.','무슨 일이야.'],bye:['잘 자.','그래. 푹 쉬어.','내일 봐.'],food:['밥은 챙겨 먹었어?','뭐라도 먹어.','끼니는 거르지 말고.'],tired:['오늘은 좀 쉬어.','무리하지 마.','피곤하면 그만하고 자.'],upset:['무슨 일이 있었는데.','천천히 말해 봐.','듣고 있어.'],happy:['그렇게 좋냐.','그래. 다행이네.','재밌었나 보네.'],thanks:['별말을.','그래.','됐어.'],sorry:['알았어.','다음부터 그러지 마.','괜찮아.'],miss:['그래. 여기 있어.','그랬어?','무슨 일 있었어?'],ask:['뭐가 궁금한데.','지금은 네 말 듣고 있어.','조금 더 말해 봐.'],memory:['기억할 만한 건 적어 둬.','어떤 얘기였지.'],affection:['알고 있어.','그래. 고마워.','그런 말을 갑자기 하네.'],agree:['그래.','알았어.','응.'],deny:['뭐가 싫은데.','알았어.','그럼 다른 얘기 해.'],fallback:['그래서?','조금 더 자세히 말해 봐.','무슨 뜻이야.','듣고 있어.']},
+ warm:{hello:['안녕! 오늘은 어땠어?','왔구나. 반가워!','뭐 하고 있었어?'],bye:['잘 자! 좋은 꿈 꿔.','푹 쉬고 내일 봐.','오늘도 수고했어.'],food:['뭐 맛있는 거 먹었어?','밥부터 챙겨 먹자!','먹고 싶은 거 있어?'],tired:['많이 피곤했구나. 좀 쉬자.','오늘 무리한 거 아니야?','따뜻하게 쉬어.'],upset:['무슨 일 있었어?','속상했겠다. 얘기해 줘.','천천히 말해도 돼.'],happy:['오, 진짜? 더 말해 줘!','다행이다!','나도 궁금해졌어.'],thanks:['뭘 그런 걸!','도움 됐다니 다행이야.'],sorry:['괜찮아.','말해 줘서 고마워.'],miss:['그랬구나! 무슨 일 있었어?','여기 있어. 얘기할래?'],ask:['어떤 게 궁금해?','지금은 네 얘기 듣고 있어!'],memory:['어떤 얘기였는지 알려 줘.','기억할 내용은 적어 둘 수 있어.'],affection:['고마워!','그렇게 말해 주니 기쁘네.'],agree:['응응!','좋아!'],deny:['알았어! 다른 거 할까?','뭐가 마음에 안 들었어?'],fallback:['응, 더 얘기해 줘.','그랬구나! 그래서?','어떤 뜻인지 조금만 더 알려 줘.']},
+ playful:{hello:['오~ 왔네?','뭐야, 이제 왔어?','안녕! 뭐 하고 왔는데?'],bye:['그래그래, 이불 잘 덮고 자~','잘 자. 내일 또 보자!'],food:['뭐 먹었는데? 나도 궁금하네.','밥은 먹고 놀아야지~'],tired:['오늘 좀 빡셌나 봐? 쉬어, 쉬어.','졸리면 자야지. 버티지 말고.'],upset:['어라. 무슨 일이야?','장난은 잠깐 접을게. 말해 봐.'],happy:['ㅋㅋㅋ 진짜?','오~ 좋네!','그래서 다음은?'],thanks:['에이, 별거 아니지~','천만에!'],sorry:['알았어, 알았어.','다음엔 말해 줘~'],miss:['오, 갑자기? 무슨 일이야?','그래서 이렇게 왔어?'],ask:['뭐가 그렇게 궁금해~?','지금? 네 말 듣고 있잖아.'],memory:['오, 어떤 얘기였더라?','기억해 둘 내용 알려 줘~'],affection:['갑자기 그런 말 하네?','고마워~'],agree:['오케이~','그렇지!'],deny:['앗, 알았어.','그럼 뭐 할까?'],fallback:['오~ 그래서?','잠깐, 그게 무슨 뜻인데?','ㅋㅋ 더 말해 봐.']},
+ formal:{hello:['안녕하세요.','오셨군요. 오늘은 어떠셨나요?'],bye:['편히 주무세요.','내일 뵙겠습니다.'],food:['식사는 하셨나요?','끼니를 잘 챙기세요.'],tired:['무리하지 마시고 쉬세요.','오늘은 일찍 쉬시는 게 좋겠습니다.'],upset:['무슨 일이 있으셨나요?','천천히 말씀해 주세요.'],happy:['다행입니다.','그 이야기를 조금 더 듣고 싶네요.'],thanks:['별말씀을요.','도움이 되었다니 다행입니다.'],sorry:['괜찮습니다.','알겠습니다.'],miss:['그러셨군요. 무슨 일 있으셨나요?'],ask:['어떤 점이 궁금하신가요?','지금은 말씀을 듣고 있습니다.'],memory:['어떤 이야기였나요?'],affection:['고맙습니다.'],agree:['알겠습니다.','네.'],deny:['그렇군요. 다른 이야기를 할까요?'],fallback:['조금 더 자세히 말씀해 주세요.','듣고 있습니다.']}
+};
+const defaultState=()=>({bots:[],active:'',chats:{},notes:{},last:{},mood:{}});
+let context=null,dialog=null,state=defaultState(),storageKey='',lang=false;
+function read(){try{const d=JSON.parse(localStorage.getItem(storageKey)||'{}');state={...defaultState(),...d};if(!Array.isArray(state.bots))state.bots=[]}catch{state=defaultState()}}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));return true}catch{const notice=dialog&&$('#petite-bot-notice',dialog);if(notice)notice.textContent='이 기기에 저장할 공간이 부족해.';return false}}
+function botFor(){return state.bots.find(x=>x.id===state.active)||state.bots[0]}
+function seedBots(p){const left=p.theme?.leftName||'왼쪽 캐릭터',right=p.theme?.rightName||'오른쪽 캐릭터';const modern=/주영|여운|연상.?연하/.test([p.title,left,right].join(' '));const royal=p.id==='99218b68-7440-4747-8bb2-b4b5be5df612';return [{id:'left',name:modern?'허주영':royal?'A':left,style:modern||royal?'cold':'cold',address:'',personality:modern?'무심함, 단답, 관찰형':royal?'냉소적, 절제된 말투':'',rules:'',facts:'',examples:''},{id:'right',name:modern?'심여운':royal?'B':right,style:royal?'formal':'playful',address:modern?'주영 씨':royal?'스승님':'',personality:modern?'능글맞음, 장난스러움':royal?'정중함, 밝음':'',rules:'',facts:'',examples:''}]}
+function parseRules(raw){return String(raw||'').split(/\n/).map(line=>{const i=line.indexOf('=>');if(i<0)return null;return {keys:line.slice(0,i).split('|').map(x=>x.trim()).filter(Boolean),replies:line.slice(i+2).split('|').map(x=>x.trim()).filter(Boolean)}}).filter(x=>x?.keys.length&&x.replies.length)}
+function choose(list,last){const options=list.filter(x=>x!==last);const a=options.length?options:list;return a[Math.floor(Math.random()*a.length)]}
+function respond(bot,text,history,notes,prev,mood){
+ const normalized=normalize(text);const rules=parseRules([bot.rules,bot.examples,bot.facts].filter(Boolean).join('\n'));
+ let best=null;for(const r of rules){const score=Math.max(...r.keys.map(k=>match(text,k)));if(score>=.73&&(!best||score>best.score))best={score,replies:r.replies}}
+ if(best)return {text:choose(best.replies,prev),intent:'custom',mood};
+ const remember=text.match(/^\s*(?:기억해|기억해줘|기억해 줘|메모해|覚えて)\s*[:：]?\s*(.+)$/);if(remember)return {text:bot.style==='formal'?'기록해 두겠습니다.':bot.style==='cold'?'적어 뒀어.':'좋아, 기억해 둘게.',intent:'save',note:remember[1].slice(0,250),mood};
+ const askMemory=/기억.*(뭐|내용|해둔)|저장.*(뭐|내용)|기억 목록/.test(normalized);if(askMemory)return {text:notes.length?(bot.style==='formal'?'기록한 내용입니다.\n':'적어 둔 건 이거야.\n')+notes.map(x=>'· '+x).join('\n'):(bot.style==='formal'?'아직 기록한 내용이 없습니다.':'아직 적어 둔 건 없어.'),intent:'memory',mood};
+ let intent='fallback',score=.69;for(const [name,words] of Object.entries(intents)){for(const word of words){const s=match(text,word)+(name==='affection'||name==='miss'||name==='tired'?.025:0);if(s>score){score=s;intent=name}}}
+ if(/^[ㅋㅎ]{2,}$/.test(normalized))intent='happy';
+ if(/^(응|ㅇㅇ|넹|네|웅)$/.test(normalized))intent='agree';
+ if(/^(아니|ㄴㄴ|아냐)$/.test(normalized))intent='deny';
+ if(/^(뭐해|뭐 해|뭐함|머해|머함)/.test(normalized))intent='ask';
+ const lastUser=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'';
+ if(intent==='fallback'&&normalized.length<=6&&/그거|그게|왜|진짜/.test(normalized)&&lastUser)intent='ask';
+ const nextMood=intent==='upset'||intent==='tired'?'gentle':intent==='happy'||intent==='hello'?'bright':mood==='gentle'&&intent==='fallback'?'gentle':'neutral';
+ const bank=banks[bot.style]||banks.cold;let options=bank[intent]||bank.fallback;
+ if(nextMood==='gentle'&&intent==='fallback')options=bank.upset;
+ let answer=choose(options,prev);
+ if(bot.address&&['hello','thanks','miss'].includes(intent)&&Math.random()<.35)answer=bot.address+(bot.style==='formal'?', ':'. ')+answer;
+ return {text:answer,intent,mood:nextMood};
+}
+window.petiteBotTest={jamo,similarity,match,respond};
+function style(){if($('#petite-bot-style'))return;const s=el('style');s.id='petite-bot-style';s.textContent=String.raw`
+#petite-bot-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:88dvh;padding:0!important;border:1px solid var(--ui-line,#d6cbd3);border-radius:17px;color:var(--ui-ink,#40343e);background:var(--ui-surface,#fff);overflow:hidden;box-shadow:0 15px 65px #20192830;font:14px/1.5 var(--ui-font,system-ui)}
+#petite-bot-dialog::backdrop{background:#23192655}
+#petite-bot-dialog *{box-sizing:border-box}
+#petite-bot-dialog button,#petite-bot-dialog input,#petite-bot-dialog textarea,#petite-bot-dialog select{font:inherit;color:inherit;border:1px solid var(--ui-line,#d6cbd3);border-radius:8px;background:var(--ui-surface,#fff);padding:7px 10px;margin:0;min-width:0}
+#petite-bot-dialog button{width:auto;cursor:pointer;white-space:nowrap}
+#petite-bot-dialog button[data-active=true]{background:var(--ui-soft,#f4e8f0);font-weight:650}
+.petite-bot-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--ui-line,#ddd);font-weight:650}
+.petite-bot-nav{display:flex;gap:5px;align-items:center;overflow:auto;padding:10px 12px}
+.petite-bot-nav select{flex:1;width:100%}
+.petite-bot-chat{height:min(42dvh,390px);min-height:150px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:14px;background:color-mix(in srgb,var(--ui-bg,#f7f2f5) 55%,var(--ui-surface,#fff))}
+.petite-bot-bubble{max-width:85%;padding:8px 12px;border-radius:13px 13px 13px 3px;align-self:flex-start;background:var(--ui-surface,#fff);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--ui-line,#ddd)}
+.petite-bot-bubble[data-role=user]{align-self:flex-end;background:var(--ui-soft,#eadbe8);border-radius:13px 13px 3px 13px}
+.petite-bot-form{display:flex;gap:6px;padding:10px 12px}.petite-bot-form input{flex:1;width:100%;font-size:16px!important}
+.petite-bot-sub{font-size:11px;opacity:.8;padding:0 12px 10px}
+.petite-bot-editor{max-height:58dvh;overflow:auto;padding:10px 14px;display:grid;gap:10px}
+.petite-bot-editor label{display:grid;gap:4px;font-size:12px;font-weight:600}
+.petite-bot-editor :is(input,select,textarea){width:100%;font-size:16px!important;font-weight:400}
+.petite-bot-editor textarea{min-height:80px;resize:vertical}
+.petite-bot-actions{display:flex;flex-wrap:wrap;gap:6px}
+#petite-bot-launch{display:inline-flex!important;align-items:center;gap:5px;padding:6px 9px!important;font-size:12px!important;white-space:nowrap;margin:0!important}
+`;document.head.append(s)}
+function render(mode='chat'){
+ dialog.replaceChildren();const bot=botFor();const head=el('div','','petite-bot-head');head.append(el('span',lang?'マイボット':'갠봇'),button('×',()=>dialog.close()));dialog.append(head);
+ const nav=el('div','','petite-bot-nav'),sel=el('select');sel.setAttribute('aria-label','캐릭터 선택');for(const b of state.bots){const o=el('option',b.name);o.value=b.id;sel.append(o)}sel.value=bot?.id||'';sel.onchange=()=>{state.active=sel.value;save();render(mode)};nav.append(sel,button('+',()=>{const b={id:'bot-'+Date.now(),name:'새 캐릭터',style:'cold',address:'',personality:'',rules:'',facts:'',examples:''};state.bots.push(b);state.active=b.id;save();render('edit')}),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')));dialog.append(nav);
+ if(!bot)return;
+ if(mode==='edit'){
+ const ed=el('div','','petite-bot-editor');function field(name,key,tag='input',placeholder=''){const l=el('label',name),n=el(tag);n.value=bot[key]||'';n.placeholder=placeholder;n.oninput=()=>{bot[key]=n.value;save()};l.append(n);ed.append(l)}
+ field('이름','name');field('상대 호칭','address');field('성격 메모 (참고용)','personality','textarea','예: 무심함, 장난을 잘 침');
+ const l=el('label','기본 말투'),s=el('select');for(const [k,v] of [['cold','무뚝뚝 · 단답'],['warm','다정 · 밝음'],['playful','능글 · 장난'],['formal','존댓말 · 차분']]){const o=el('option',v);o.value=k;s.append(o)}s.value=bot.style;s.onchange=()=>{bot.style=s.value;save()};l.append(s);ed.append(l);
+ field('반응 규칙 (한 줄에 하나)','rules','textarea','뭐해|머해|뭐함 => 일하고 있어.|왜.');
+ field('캐릭터 사실·질문과 답변','facts','textarea','좋아하는 음식|최애 음식 => 커피.');
+ field('실제 대사 예시','examples','textarea','안녕|왔어 => 이제 왔냐.|왔어?');
+ const actions=el('div','','petite-bot-actions');actions.append(button('완료',()=>render()),button('대화 초기화',()=>{if(confirm('이 캐릭터의 대화 기록을 지울까?')){delete state.chats[bot.id];delete state.last[bot.id];delete state.mood[bot.id];save();render('edit')}}),button('기억 초기화',()=>{if(confirm('저장한 기억을 지울까?')){delete state.notes[bot.id];save()}}),button('캐릭터 삭제',()=>{if(state.bots.length>1&&confirm('캐릭터와 기록을 삭제할까?')){state.bots=state.bots.filter(x=>x.id!==bot.id);delete state.chats[bot.id];delete state.notes[bot.id];delete state.last[bot.id];delete state.mood[bot.id];state.active=state.bots[0].id;save();render('edit')}}));ed.append(actions,el('small','규칙의 왼쪽은 인식할 표현, 오른쪽은 답변 후보야. |로 여러 개를 구분해. 성격 메모는 참고용이며 자유 서술을 자동 학습하지 않아.'));dialog.append(ed);
+ }else{
+ const chat=el('div','','petite-bot-chat');chat.setAttribute('role','log');chat.setAttribute('aria-live','polite');const history=state.chats[bot.id]||[];
+ function bubble(item){const b=el('div',item.text,'petite-bot-bubble');b.dataset.role=item.role;chat.append(b)}
+ if(!history.length)bubble({role:'bot',text:bot.name+' · '+(bot.style==='formal'?'안녕하세요.':'왔어?')});else history.forEach(bubble);
+ const form=el('form','','petite-bot-form'),input=el('input');input.placeholder='메시지 입력';input.maxLength=500;input.autocomplete='off';input.setAttribute('aria-label','메시지');const send=el('button','보내기');send.type='submit';form.append(input,send);form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;const h=state.chats[bot.id]||(state.chats[bot.id]=[]);const u={role:'user',text};h.push(u);bubble(u);const result=respond(bot,text,h,state.notes[bot.id]||[],state.last[bot.id],state.mood[bot.id]);if(result.note){const notes=state.notes[bot.id]||(state.notes[bot.id]=[]);if(!notes.includes(result.note))notes.push(result.note);if(notes.length>50)notes.shift()}state.last[bot.id]=result.text;state.mood[bot.id]=result.mood;const b={role:'bot',text:result.text};h.push(b);if(h.length>300)h.splice(0,h.length-300);bubble(b);input.value='';save();chat.scrollTop=chat.scrollHeight;input.focus()};dialog.append(chat,form,el('div','기기 내 규칙형 대화 · AI API 없음 · 기억해: 내용 으로 기억 추가','petite-bot-sub'));requestAnimationFrame(()=>chat.scrollTop=chat.scrollHeight)
+ }
+ const notice=el('div','','petite-bot-sub');notice.id='petite-bot-notice';dialog.append(notice)
+}
+window.petiteBotContext=function(p,account,ja=false){if(!p?.id||!account)return;style();context={p,account};lang=ja;const key='petite-bot-v1:'+account+':'+p.id;if(key!==storageKey){if(dialog?.open)dialog.close();storageKey=key;read();if(!state.bots.length){state.bots=seedBots(p);state.active=state.bots[0].id;save()}}const root=$('#pairRecordHeader');if(!root)return;let b=$('#petite-bot-launch',root);if(!b){b=button('갠봇',()=>{if(!dialog){dialog=el('dialog');dialog.id='petite-bot-dialog';dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});document.body.append(dialog)}render();if(!dialog.open)dialog.showModal()});b.id='petite-bot-launch';root.append(b)}b.textContent=ja?'マイボット':'갠봇'};
+window.petiteBotClose=()=>{if(dialog?.open)dialog.close()};
+})();
