@@ -1041,20 +1041,34 @@ function petiteWidgetsRender(host,banner,d,scope){
   const vertical=side.startsWith('top')?-1:side.startsWith('bottom')?1:0;
   const resize=node('button','');resize.type='button';resize.className='petite-widget-resize resize-'+side;
   resize.title=horizontal&&vertical?'너비와 높이 조절':vertical?'높이 조절 / 高さ':'가로 크기 조절 / 幅';
-  resize.setAttribute('aria-label',resize.title);w.append(resize);let rs=null;
-  resize.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();e.preventDefault();const rect=w.getBoundingClientRect(),style=getComputedStyle(host);const available=host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0);const align=(layout[w.dataset.widgetId]||{}).align||'center';rs={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,available:Math.max(1,available),align,id:e.pointerId};resize.setPointerCapture(e.pointerId);w.classList.add('widget-moving')};
-  resize.onpointermove=e=>{
-   if(!rs||e.pointerId!==rs.id)return;
-   const v=layout[w.dataset.widgetId]||{};
-   if(vertical)v.height=Math.max(44,Math.min(600,Math.round(rs.height+(e.clientY-rs.y)*vertical)));
+  resize.setAttribute('aria-label',resize.title);w.append(resize);
+  window.bindPetiteWidgetGesture?.(resize, point=>{
+   const rect=w.getBoundingClientRect(),style=getComputedStyle(host);
+   const available=host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0);
+   const original=layout[w.dataset.widgetId];
+   w.classList.add('widget-moving');
+   return {x:point.clientX,y:point.clientY,width:rect.width,height:rect.height,
+     available:Math.max(1,available),original,align:original?.align||'center',changed:false};
+  }, (gesture,point)=>{
+   const dx=point.clientX-gesture.x,dy=point.clientY-gesture.y;
+   if(!gesture.changed&&Math.hypot(dx*horizontal,dy*vertical)<3)return;
+   gesture.changed=true;
+   const v={...gesture.original};
+   if(vertical)v.height=Math.max(44,Math.min(600,Math.round(gesture.height+dy*vertical)));
    if(horizontal){
-    const delta=(e.clientX-rs.x)*horizontal*(rs.align==='center'?2:1);
-    v.width=Math.max(15,Math.min(100,(rs.width+delta)/rs.available*100));
-    v.align=rs.align==='center'?'center':horizontal<0?'flex-end':'flex-start';
+    const delta=dx*horizontal*(gesture.align==='center'?2:1);
+    v.width=Math.max(15,Math.min(100,(gesture.width+delta)/gesture.available*100));
+    v.align=gesture.align==='center'?'center':horizontal<0?'flex-end':'flex-start';
    }
    layout[w.dataset.widgetId]=v;apply(w);
-  };
- resize.onpointerup=()=>{if(!rs)return;rs=null;w.classList.remove('widget-moving');persist().catch(err=>msg(err.message||String(err)))};resize.onpointercancel=()=>{rs=null;w.classList.remove('widget-moving')};
+  }, (gesture,_point,commit)=>{
+   w.classList.remove('widget-moving');
+   if(!gesture.changed)return;
+   if(commit){persist().catch(err=>msg(err.message||String(err)));return}
+   if(gesture.original)layout[w.dataset.widgetId]=gesture.original;
+   else delete layout[w.dataset.widgetId];
+   apply(w);
+  });
  }
 
  });
@@ -2361,9 +2375,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=32">
+<link rel="stylesheet" href="./home-widgets.css?v=33">
 <script src="./photo-crop.js?v=2"></script>
-<script src="./home-widgets.js?v=32"></script>
+<script src="./home-widgets.js?v=33"></script>
 <script>
 (()=>{
  let backdropPress;

@@ -1,6 +1,57 @@
 (() => {
   'use strict';
 
+  function pointer(handle, begin, drag, end) {
+    let active;
+    function start(id, point) {
+      active = { id, gesture: begin(point) };
+    }
+    function move(id, point) {
+      if (active?.id === id) drag(active.gesture, point);
+    }
+    function finish(id, point, commit) {
+      if (active?.id !== id) return;
+      const { gesture } = active;
+      active = null;
+      end(gesture, point, commit);
+    }
+
+    handle.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' || event.button !== 0 || active) return;
+      event.stopPropagation();
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      start(event.pointerId, event);
+    });
+    handle.addEventListener('pointermove', event => move(event.pointerId, event));
+    handle.addEventListener('pointerup', event => finish(event.pointerId, event, true));
+    handle.addEventListener('pointercancel', event => finish(event.pointerId, event, false));
+    handle.addEventListener('lostpointercapture', event => finish(event.pointerId, event, false));
+
+    handle.addEventListener('touchstart', event => {
+      if (active || event.touches.length !== 1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const touch = event.changedTouches[0];
+      start('touch:' + touch.identifier, touch);
+    }, { passive: false });
+    function trackTouch(event, action) {
+      for (const touch of event.changedTouches) {
+        const id = 'touch:' + touch.identifier;
+        if (active?.id !== id) continue;
+        event.preventDefault();
+        event.stopPropagation();
+        action(id, touch);
+        break;
+      }
+    }
+    handle.addEventListener('touchmove', event => trackTouch(event, move), { passive: false });
+    handle.addEventListener('touchend', event => trackTouch(event, (id, touch) => finish(id, touch, true)), { passive: false });
+    handle.addEventListener('touchcancel', event => trackTouch(event, (id, touch) => finish(id, touch, false)), { passive: false });
+  }
+
+  window.bindPetiteWidgetGesture = pointer;
+
   window.mountPetiteWidgets = (wrap, { calendar, recent, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {
@@ -122,7 +173,7 @@
     }
     function dismissSettingsOutside(event) {
       if (!settingsOpen || !settings.isConnected || settings.contains(event.target)) return;
-      if (event.target.closest('button, a, input, textarea, select, label, summary, dialog, [role=button]')) return;
+      if (event.target.closest('button, a, input, textarea, select, label, summary, dialog, .widget-edge, [role=button]')) return;
       closeSettings();
     }
     function followSettings() {
@@ -557,26 +608,6 @@
       save();
       draw();
       play(sections[id].parentElement, 'float');
-    }
-
-    function pointer(handle, begin, drag, end) {
-      let active;
-      handle.onpointerdown = event => {
-        if (event.button !== 0) return;
-        active = { pointerId: event.pointerId, ...begin(event) };
-        handle.setPointerCapture(event.pointerId);
-      };
-      handle.onpointermove = event => {
-        if (active?.pointerId === event.pointerId) drag(active, event);
-      };
-      function finish(event, commit) {
-        if (active?.pointerId !== event.pointerId) return;
-        const gesture = active;
-        active = null;
-        end(gesture, event, commit);
-      }
-      handle.onpointerup = event => finish(event, true);
-      handle.onpointercancel = handle.onlostpointercapture = event => finish(event, false);
     }
 
     function layoutKey() {

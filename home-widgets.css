@@ -26,12 +26,12 @@
 .widget-frame.can-edit{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .widget-frame.can-edit .archive-home-widget,.widget-edge{grid-area:2/1}
 .widget-frame.can-edit .widget-card-controls{grid-area:1/1}
-.widget-edge{z-index:1;display:block;align-self:stretch;justify-self:stretch}
+.widget-edge{z-index:3;display:block;align-self:stretch;justify-self:stretch}
 .widget-edge-n,.widget-edge-s{margin-inline:17px;height:11px;cursor:ns-resize}
 .widget-edge-n{align-self:start}.widget-edge-s{align-self:end}
 .widget-edge-e,.widget-edge-w{margin-block:17px;width:11px;cursor:ew-resize}
 .widget-edge-e{justify-self:end}.widget-edge-w{justify-self:start}
-.widget-edge-ne,.widget-edge-se,.widget-edge-sw,.widget-edge-nw{width:18px;height:18px;z-index:2}
+.widget-edge-ne,.widget-edge-se,.widget-edge-sw,.widget-edge-nw{width:18px;height:18px;z-index:4}
 .widget-edge-ne,.widget-edge-nw{align-self:start}
 .widget-edge-se,.widget-edge-sw{align-self:end}
 .widget-edge-ne,.widget-edge-se{justify-self:end}
@@ -197,10 +197,10 @@ body #app .widget-frame.can-edit .archive-home-widget{touch-action:none}
 body #app .widget-settings :is(select,textarea,input){font-size:16px!important}
 
 body #app .widget-settings[hidden]{display:none!important}
-body #app .widget-settings-visible :is(.widget-frame.can-edit .archive-home-widget,.widget-frame.can-edit .archive-home-widget h3,.widget-edge,.widget-grip){
+body #app .widget-settings-visible :is(.widget-frame.can-edit .archive-home-widget,.widget-frame.can-edit .archive-home-widget h3,.widget-grip){
  touch-action:manipulation
 }
-body #app .widget-settings-visible .widget-edge{pointer-events:none}
+body #app .widget-frame.can-edit .widget-edge{pointer-events:auto;touch-action:none}
 
 body #app .widget-settings-header{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 body #app .widget-settings-header button{cursor:pointer}
