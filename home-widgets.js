@@ -245,23 +245,81 @@
       svg.setAttribute('viewBox','0 0 '+Math.max(1,x-5)+' '+H);svg.setAttribute('aria-hidden','true');svg.classList.add('petite-clock-vector');value.append(svg);
     }
     const weatherCache=window.petiteWeatherCache||(window.petiteWeatherCache=new Map());
-    function weatherDescription(code,day){
-      const c=Number(code);
-      if(c===0)return [day?'☀':'☾',t('맑음','晴れ')];
-      if(c===1||c===2)return ['⛅',t('구름 조금','晴れ時々曇り')];
-      if(c===3)return ['☁',t('흐림','曇り')];
-      if(c===45||c===48)return ['≋',t('안개','霧')];
-      if(c>=71&&c<=77||c===85||c===86)return ['❄',t('눈','雪')];
-      if(c>=95)return ['ϟ',t('뇌우','雷雨')];
-      if(c>=51&&c<=82)return ['☂',t('비','雨')];
-      return ['—',t('날씨 정보 없음','天気情報なし')];
+    // Weather art is original inline SVG; no emoji, external images or layout mutations.
+    function weatherDescription(w){
+      const c=Number(w.weather_code),day=Number(w.is_day)===1,wind=Number(w.wind_speed_10m)||0,gust=Number(w.wind_gusts_10m)||0;
+      if(wind>=89||gust>=118)return ['gale',t('태풍급 강풍','台風級の強風')];
+      if(c>=95)return ['thunder',t('뇌우','雷雨')];
+      if((c>=71&&c<=77)||c===85||c===86)return ['snow',t('눈','雪')];
+      if(c>=51&&c<=82)return [wind>=39||gust>=62?'storm':'rain',t('비','雨')+(wind>=39||gust>=62?t(' · 강풍','・強風'):'')];
+      if(wind>=39||gust>=62)return ['wind',t('강풍','強風')];
+      if(c===0)return [day?'sun':'moon',t('맑음','晴れ')];
+      if(c===1||c===2)return [day?'partly':'partlyNight',t('구름 조금','晴れ時々曇り')];
+      if(c===3)return ['cloud',t('흐림','曇り')];
+      if(c===45||c===48)return ['fog',t('안개','霧')];
+      return ['unknown',t('날씨 정보 없음','天気情報なし')];
     }
+    const cloudArt='<path d="M17 39c-6 0-10-4-10-9s4-9 9-9c1-8 7-13 14-13 8 0 13 5 15 12 7-1 12 3 12 9s-5 10-11 10Z" fill="#e5eaf3" stroke="#929fb9" stroke-width="1.5"/><path d="M15 28c1-3 3-4 6-4" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>';
+    const sunArt='<g stroke="#e8b65a" stroke-width="2.5" stroke-linecap="round"><path d="M32 3v5m0 48v5M3 32h5m48 0h5M11 11l4 4m34 34 4 4m0-42-4 4M15 49l-4 4"/></g><circle cx="32" cy="32" r="17" fill="#ffda89" stroke="#e8b65a" stroke-width="1.5"/><path d="M22 26c2-5 7-7 11-7" fill="none" stroke="#fff1c5" stroke-width="3" stroke-linecap="round"/>';
+    const moonArt='<path d="M42 8C22 8 12 22 17 39s26 24 40 7C37 51 25 29 42 8Z" fill="#f7dea4" stroke="#c4a46e" stroke-width="1.6"/><path d="m48 7 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#b8a7d6"/><circle cx="57" cy="25" r="2" fill="#b8a7d6"/>';
+    const windArt='<g fill="none" stroke="#87aeb6" stroke-width="3" stroke-linecap="round"><path d="M5 22h35c12 0 12-13 2-13-4 0-6 2-7 5M4 34h49c10 0 10 13 0 13-4 0-6-3-6-5M12 45h20c9 0 9 11 0 11"/></g><path d="M15 11q9-6 13 1-8 8-13-1Z" fill="#b9cbb0"/>';
+    const iconArt={sun:sunArt,moon:moonArt,cloud:'<g opacity=".48" transform="translate(8 -4) scale(.76)">'+cloudArt+'</g><g transform="translate(0 9)">'+cloudArt+'</g>',partly:'<g transform="translate(0 -3) scale(.63)">'+sunArt+'</g><g transform="translate(4 15) scale(.91)">'+cloudArt+'</g>',partlyNight:'<g transform="translate(0 -4) scale(.72)">'+moonArt+'</g><g transform="translate(4 15) scale(.91)">'+cloudArt+'</g>',rain:cloudArt+'<path d="m18 45-5 10m19-10-5 10m19-10-5 10" stroke="#80afd2" stroke-width="3.5" stroke-linecap="round"/>',snow:cloudArt+'<g stroke="#9dbdd8" stroke-width="1.8" stroke-linecap="round"><path d="M19 44v13m-6-6h12m-10-4 8 8m0-8-8 8M43 44v13m-6-6h12m-10-4 8 8m0-8-8 8"/></g>',thunder:cloudArt+'<path d="m32 38-9 13h9l-3 11 16-18H34l4-6Z" fill="#f2c56d" stroke="#caa15d" stroke-width="1.2"/><path d="m16 44-4 9m39-9-4 9" stroke="#80afd2" stroke-width="2.7" stroke-linecap="round"/>',wind:windArt,storm:'<g transform="translate(0 -3) scale(.9)">'+cloudArt+'</g><g stroke="#83a6be" stroke-width="2.8" stroke-linecap="round"><path d="m19 37-10 9m22-8-10 9m22-8-10 9M5 55h33m7-7h12"/></g>',gale:'<g fill="none" stroke="#8495b9" stroke-width="3.2" stroke-linecap="round"><path d="M5 32c5-15 19-23 34-18 11 4 15 18 6 26-7 7-18 4-19-4-1-6 6-9 9-4M59 32c-5 15-19 23-34 18-11-4-15-18-6-26 7-7 18-4 19 4"/></g><circle cx="32" cy="32" r="2.5" fill="#a9b7cb"/>',fog:cloudArt+'<path d="M8 45h45M15 52h39M8 59h30" stroke="#aab8c5" stroke-width="2.6" stroke-linecap="round"/>',unknown:'<circle cx="32" cy="32" r="19" fill="none" stroke="#aab2bf" stroke-width="2" stroke-dasharray="3 5"/><path d="M25 32h14" stroke="#aab2bf" stroke-width="2.5" stroke-linecap="round"/>'};
+    function installWeatherStyle(){
+      if(document.getElementById('petite-weather-art-v58'))return;
+      const style=document.createElement('style');style.id='petite-weather-art-v58';style.textContent=`
+body #app #detail .pair-summary>#heading{display:none!important}
+body #app #detail .pair-summary:has(>#pairCover:empty):not(:has(#pairStage img:not([hidden]))){display:none!important}
+body #app [data-live-type=weather] .widget-live-value{display:flex;align-items:center;justify-content:center;gap:.17em;white-space:nowrap;position:relative;z-index:2;line-height:1.1}
+body #app [data-live-type=weather] .petite-weather-icon{width:1.35em;height:1.35em;flex:0 0 auto;overflow:visible}
+body #app [data-live-type=weather]{isolation:isolate;position:relative;overflow:hidden}
+body #app [data-live-type=weather]>.petite-weather-fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;border-radius:inherit}
+body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-credit){position:relative;z-index:2}
+.petite-weather-fx i{position:absolute;display:block;pointer-events:none;left:var(--x);top:var(--y);width:var(--s);height:var(--s);opacity:0;animation-delay:var(--d)!important;animation-duration:var(--t)!important}
+.petite-weather-fx[data-weather-fx=rain] i,.petite-weather-fx[data-weather-fx=storm] i,.petite-weather-fx[data-weather-fx=thunder] i,.petite-weather-fx[data-weather-fx=gale] i{width:1.4px;height:calc(var(--s)*5);border-radius:2px;background:linear-gradient(transparent,#80afd2);animation:pwRain linear infinite}
+.petite-weather-fx[data-weather-fx=storm] i,.petite-weather-fx[data-weather-fx=gale] i{animation-name:pwStorm}
+.petite-weather-fx[data-weather-fx=snow] i{background:#e4f2ff;border:1px solid #a6c5df;border-radius:50%;animation:pwSnow linear infinite}
+.petite-weather-fx[data-weather-fx=wind] i{height:1.5px;width:calc(var(--s)*7);border-radius:10px;background:linear-gradient(90deg,transparent,#92b9c1,transparent);animation:pwWind linear infinite}
+.petite-weather-fx:is([data-weather-fx=sun],[data-weather-fx=partly]){background:radial-gradient(ellipse at 96% 0%,#ffe1a341,transparent 65%);animation:pwLight 7s ease-in-out infinite alternate}
+.petite-weather-fx:is([data-weather-fx=sun],[data-weather-fx=partly],[data-weather-fx=moon],[data-weather-fx=partlyNight]) i{background:#e9c476;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:pwTwinkle ease-in-out infinite}
+.petite-weather-fx:is([data-weather-fx=moon],[data-weather-fx=partlyNight]) i{background:#b2a8d9}
+.petite-weather-fx:is([data-weather-fx=cloud],[data-weather-fx=fog]) i{width:calc(var(--s)*14);height:calc(var(--s)*4);border-radius:50%;background:#c5d1df;filter:blur(6px);animation:pwCloud ease-in-out infinite}
+.petite-weather-fx[data-weather-fx=thunder]{background:linear-gradient(120deg,#bcc8dc20,transparent);animation:pwThunder 11s linear infinite}
+.petite-weather-fx[data-weather-fx=gale]::after{content:'';position:absolute;right:-35px;top:-30px;width:100px;height:100px;border:2px dashed #a5b7cb55;border-radius:50%;animation:pwSpin 9s linear infinite}
+@keyframes pwRain{0%{transform:translate(25px,-80px) rotate(19deg);opacity:0}15%,70%{opacity:.45}100%{transform:translate(-65px,680px) rotate(19deg);opacity:0}}
+@keyframes pwStorm{0%{transform:translate(130px,-90px) rotate(55deg);opacity:0}15%,65%{opacity:.5}100%{transform:translate(-300px,680px) rotate(55deg);opacity:0}}
+@keyframes pwSnow{0%{transform:translate(0,-55px);opacity:0}15%,75%{opacity:.66}100%{transform:translate(35px,680px);opacity:0}}
+@keyframes pwWind{0%{transform:translateX(-120px);opacity:0}25%,60%{opacity:.48}100%{transform:translateX(800px);opacity:0}}
+@keyframes pwLight{from{opacity:.45}to{opacity:1}}
+@keyframes pwTwinkle{0%,100%{opacity:0;transform:scale(.55)}45%{opacity:.65;transform:scale(1)}}
+@keyframes pwCloud{0%{transform:translateX(-70px);opacity:0}35%,65%{opacity:.27}100%{transform:translateX(160px);opacity:0}}
+@keyframes pwThunder{0%,90%,100%{opacity:.2}92%{opacity:.65}95%{opacity:.25}}
+@keyframes pwSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.petite-weather-fx,.petite-weather-fx i,.petite-weather-fx::after{animation:none!important}.petite-weather-fx i{opacity:.18}}
+`;document.head.append(style);
+    }
+    function paintWeatherArt(card,value,kind,temperature,enabled){
+      installWeatherStyle();
+      const signature=kind+'|'+temperature;
+      if(value.dataset.weatherSignature!==signature){
+        value.dataset.weatherSignature=signature;value.replaceChildren();
+        const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 64 64');icon.setAttribute('aria-hidden','true');icon.classList.add('petite-weather-icon');icon.innerHTML=iconArt[kind]||iconArt.unknown;
+        value.append(icon,el('span',temperature,'petite-weather-temperature'));
+      }
+      let layer=card.querySelector(':scope > .petite-weather-fx');
+      if(!enabled||kind==='unknown'){layer?.remove();return}
+      if(layer?.dataset.weatherFx===kind)return;
+      layer?.remove();layer=el('div','','petite-weather-fx');layer.dataset.weatherFx=kind;layer.setAttribute('aria-hidden','true');
+      const n=['rain','storm','thunder','gale'].includes(kind)?23:kind==='snow'?18:kind==='wind'?12:10;
+      for(let i=0;i<n;i++){const p=el('i');p.style.setProperty('--x',((i*47+13)%101)+'%');p.style.setProperty('--y',((i*29+7)%100)+'%');p.style.setProperty('--s',(3+i%5)+'px');p.style.setProperty('--d',(-i*.73)+'s');p.style.setProperty('--t',(['rain','storm','gale','thunder'].includes(kind)?1.7+i%4*.25:kind==='snow'?9+i%5:5+i%5)+'s');layer.append(p)}
+      card.prepend(layer);
+    }
+    installWeatherStyle();
     function requestWeather(place){
       const k=place.latitude.toFixed(3)+','+place.longitude.toFixed(3),now=Date.now();
       let entry=weatherCache.get(k);
       if(entry&&(entry.pending||now-entry.at<600000))return entry;
       entry={at:now,pending:true,data:entry?.data||null};weatherCache.set(k,entry);
-      const q=new URLSearchParams({latitude:String(place.latitude),longitude:String(place.longitude),current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',daily:'temperature_2m_max,temperature_2m_min',timezone:'auto',forecast_days:'1'});
+      const q=new URLSearchParams({latitude:String(place.latitude),longitude:String(place.longitude),current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_gusts_10m',daily:'temperature_2m_max,temperature_2m_min',timezone:'auto',forecast_days:'1'});
       fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('weather');return r.json()}).then(d=>{if(!Number.isFinite(d.current?.temperature_2m))throw Error('weather');entry.data=d;entry.error=false}).catch(()=>{entry.error=true}).finally(()=>{entry.pending=false;entry.at=Date.now();if(wrap.isConnected)for(const id of state.visible)if(typeOf(id)==='weather')paintLive(id)});
       return entry;
     }
@@ -284,7 +342,7 @@
       const type=typeOf(id),card=sections[id];
       if(!liveTypes.includes(type)||!card)return;
       const config=state.widgetContent[id]||{},value=card.querySelector('.widget-live-value'),caption=card.querySelector('.widget-live-caption');
-      let main='',sub='';
+      let main='',sub='',weatherKind='unknown';
       const locale=ja?'ja-JP':'ko-KR';
       if(type==='clock'){
         const h=now.getHours(),pad=n=>String(n).padStart(2,'0');
@@ -295,7 +353,7 @@
         const place=config.place;
         if(!place||!Number.isFinite(place.latitude)||!Number.isFinite(place.longitude)){main='—°';sub=t('도시를 설정해 줘','都市を設定してください')}
         else{const entry=requestWeather(place),d=entry.data;
-          if(d){const w=d.current,[symbol,label]=weatherDescription(w.weather_code,w.is_day);main=symbol+' '+Math.round(w.temperature_2m)+'°';sub=[place.name,label,config.highLow===false||!Number.isFinite(d.daily?.temperature_2m_max?.[0])||!Number.isFinite(d.daily?.temperature_2m_min?.[0])?'':'↑'+Math.round(d.daily.temperature_2m_max[0])+'°  ↓'+Math.round(d.daily.temperature_2m_min[0])+'°',config.humidity&&Number.isFinite(w.relative_humidity_2m)?t('습도 ','湿度 ')+w.relative_humidity_2m+'%':'',entry.error?t('갱신 실패','更新失敗'):''].filter(Boolean).join(' · ')}
+          if(d){const w=d.current,[kind,label]=weatherDescription(w);weatherKind=kind;main=Math.round(w.temperature_2m)+'°';sub=[place.name,label,config.highLow===false||!Number.isFinite(d.daily?.temperature_2m_max?.[0])||!Number.isFinite(d.daily?.temperature_2m_min?.[0])?'':'↑'+Math.round(d.daily.temperature_2m_max[0])+'°  ↓'+Math.round(d.daily.temperature_2m_min[0])+'°',config.humidity&&Number.isFinite(w.relative_humidity_2m)?t('습도 ','湿度 ')+w.relative_humidity_2m+'%':'',entry.error?t('갱신 실패','更新失敗'):''].filter(Boolean).join(' · ')}
           else{main='—°';sub=place.name+' · '+(entry.error?t('날씨를 불러오지 못했어','取得できませんでした'):t('불러오는 중','読込中'))}
         }
       }else if(type==='today'){
@@ -317,7 +375,7 @@
         main=config.text??t('좋아하는 문장을 적어 봐.','好きな言葉を書いてみよう。');sub=config.caption||'';
         card.dataset.quoteAlign=config.align||'center';
       }
-      if(type==='clock')clockArtwork(value,main,config.font||'mono',config);else if(value.textContent!==main)value.textContent=main;
+      if(type==='clock')clockArtwork(value,main,config.font||'mono',config);else if(type==='weather')paintWeatherArt(card,value,weatherKind,main,config.autoWeatherEffect!==false);else if(value.textContent!==main)value.textContent=main;
       if(caption.textContent!==sub)caption.textContent=sub;
       caption.hidden=!sub;
     }
@@ -1689,7 +1747,7 @@
               }catch{notice.textContent=t('도시 검색을 불러오지 못했어.','検索に失敗しました。')}finally{search.disabled=false}
             });
             textPage.append(row,search,notice,results,el('small',t('날씨: Open-Meteo · 도시를 직접 선택하며 GPS를 사용하지 않아.','天気: Open-Meteo · GPSは使用しません。')));
-            toggle(t('최고·최저 기온','最高・最低気温'),'highLow',cfg.highLow!==false);toggle(t('습도 표시','湿度'),'humidity',cfg.humidity===true);break;
+            toggle(t('날씨에 따른 자동 효과','天気に連動するエフェクト'),'autoWeatherEffect',cfg.autoWeatherEffect!==false);toggle(t('최고·최저 기온','最高・最低気温'),'highLow',cfg.highLow!==false);toggle(t('습도 표시','湿度'),'humidity',cfg.humidity===true);break;
           }
           case 'countdown':field(t('기준 날짜','基準日'),'target','date');field(t('설명','説明'),'caption');break;
           case 'quote':field(t('문구','文章'),'text','textarea');field(t('작은 설명','小さな説明'),'caption');textPage.append(choice(t('글자 정렬','文字揃え'),[['left',t('왼쪽','左')],['center',t('가운데','中央')],['right',t('오른쪽','右')]],cfg.align||'center',align=>changeContent({align})));break;
