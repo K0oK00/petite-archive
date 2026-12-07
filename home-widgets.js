@@ -273,55 +273,85 @@
         }];
       }));
     }
+    let preview = null;
     function arrange() {
       if (!deck.isConnected) return;
-      const positions = state.placements[layoutKey()];
-      const width = deck.clientWidth;
+      const positions = preview?.positions || state.placements[layoutKey()];
       deck.classList.toggle('widget-free-layout', Boolean(positions));
+      if (!positions) {
+        deck.style.removeProperty('--widget-deck-height');
+        return;
+      }
+      const width = deck.clientWidth;
       const cards = frames();
+      if (preview) {
+        const first = cards.findIndex(card => card.dataset.widgetId === preview.id);
+        if (first > 0) cards.unshift(...cards.splice(first, 1));
+      }
+      const gap = 8;
+      const placed = [];
+      const result = {};
       let bottom = 0;
       for (const frame of cards) {
-        const spot = positions?.[frame.dataset.widgetId];
-        if (!spot) continue;
-        const x = cap(Math.round(spot.x * width), 0, Math.max(0, width - frame.offsetWidth));
-        const y = Math.max(0, spot.y);
+        const id = frame.dataset.widgetId;
+        const desired = positions[id];
+        const w = frame.offsetWidth, h = frame.offsetHeight;
+        const maxX = Math.max(0, width - w);
+        const wantedX = cap(Math.round((desired?.x || 0) * width), 0, maxX);
+        const wantedY = Math.max(0, desired?.y ?? bottom);
+        const yOptions = [...new Set([wantedY, ...placed.map(box => box.y + box.h + gap).filter(y => y > wantedY)])]
+          .sort((a, b) => a - b);
+        let x = wantedX, y = wantedY;
+        for (const row of yOptions) {
+          const nearby = placed.filter(box => row < box.y + box.h + gap && row + h + gap > box.y);
+          const columns = [wantedX, ...nearby.flatMap(box => [box.x - w - gap, box.x + box.w + gap])]
+            .filter(column => column >= 0 && column <= maxX)
+            .sort((a, b) => Math.abs(a - wantedX) - Math.abs(b - wantedX));
+          const free = columns.find(column => nearby.every(box =>
+            column >= box.x + box.w + gap || column + w + gap <= box.x));
+          if (free === undefined) continue;
+          x = free;
+          y = row;
+          break;
+        }
+        placed.push({ x, y, w, h });
+        result[id] = { x: x / Math.max(1, width), y };
         frame.style.setProperty('--widget-x', x + 'px');
         frame.style.setProperty('--widget-y', y + 'px');
-        frame.style.setProperty('--widget-layer', spot.layer || 1);
-        bottom = Math.max(bottom, y + frame.offsetHeight);
+        bottom = Math.max(bottom, y + h);
       }
-      for (const frame of cards) {
-        if (positions && !positions[frame.dataset.widgetId]) {
-          frame.style.setProperty('--widget-x', '0px');
-          frame.style.setProperty('--widget-y', bottom + 'px');
-          frame.style.setProperty('--widget-layer', 1);
-          bottom += frame.offsetHeight + 8;
-        }
-      }
-      deck.style.setProperty('--widget-deck-height', positions ? Math.ceil(bottom) + 'px' : '');
+      deck.style.setProperty('--widget-deck-height', Math.ceil(Math.max(bottom, preview?.minHeight || 0)) + 'px');
+      return result;
     }
 
     function bindLongPress(frame, card, id) {
       let gesture;
+      const placeAt = (active, event) => {
+        const area = deck.getBoundingClientRect();
+        const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
+        const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(active.minHeight + 180));
+        preview = {
+          id, minHeight: active.minHeight,
+          positions: { ...active.positions, [id]: { x: x / Math.max(1, area.width), y } }
+        };
+        return arrange();
+      };
       const finish = (event, drop) => {
         if (gesture?.pointerId !== event.pointerId) return;
         const active = gesture;
         gesture = null;
         clearTimeout(active.timer);
         if (!active.ghost) return;
+        const positions = drop && active.moved ? placeAt(active, event) : null;
         active.ghost.remove();
         frame.classList.remove('widget-lifted');
-        if (!drop) return;
-        const area = deck.getBoundingClientRect();
-        const positions = { ...snapshot(), ...state.placements[layoutKey()] };
-        const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
-        const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(area.height + 180));
-        const layer = Math.max(0, ...Object.values(positions).map(spot => spot.layer || 0)) + 1;
-        positions[id] = { x: x / Math.max(1, area.width), y, layer };
-        state.placements[layoutKey()] = positions;
+        preview = null;
+        if (positions) {
+          state.placements[layoutKey()] = { ...state.placements[layoutKey()], ...positions };
+          save();
+          play(card, 'float');
+        }
         arrange();
-        save();
-        play(card, 'float');
       };
       frame.addEventListener('pointerdown', event => {
         if (!card.contains(event.target)) return;
@@ -335,6 +365,10 @@
           if (gesture !== active || !frame.isConnected) return;
           try { frame.setPointerCapture(active.pointerId); }
           catch { gesture = null; return; }
+          active.positions = snapshot();
+          active.minHeight = deck.getBoundingClientRect().height;
+          const selection = window.getSelection?.();
+          if (selection?.anchorNode && card.contains(selection.anchorNode)) selection.removeAllRanges();
           const ghost = frame.cloneNode(true);
           ghost.removeAttribute('id');
           ghost.querySelectorAll('[id]').forEach(item => item.removeAttribute('id'));
@@ -354,7 +388,13 @@
         }, 420);
       });
       frame.addEventListener('contextmenu', event => {
-        if (gesture && card.contains(event.target)) event.preventDefault();
+        if (card.contains(event.target) && !event.target.closest('button, a, input, select, textarea')) event.preventDefault();
+      });
+      frame.addEventListener('selectstart', event => {
+        if (card.contains(event.target)) event.preventDefault();
+      });
+      frame.addEventListener('dragstart', event => {
+        if (card.contains(event.target)) event.preventDefault();
       });
       frame.addEventListener('pointermove', event => {
         if (gesture?.pointerId !== event.pointerId) return;
@@ -363,7 +403,10 @@
           if (Math.hypot(dx, dy) > 9) finish(event, false);
           return;
         }
+        if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
+        gesture.moved = true;
         gesture.ghost.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        placeAt(gesture, event);
       });
       frame.addEventListener('pointerup', event => finish(event, true));
       frame.addEventListener('pointercancel', event => finish(event, false));
@@ -371,6 +414,7 @@
       return () => {
         if (!gesture) return;
         clearTimeout(gesture.timer);
+        if (gesture.ghost) preview = null;
         gesture.ghost?.remove();
         gesture = null;
       };
