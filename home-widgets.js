@@ -330,7 +330,7 @@
           const dx = column - x, dy = row - y;
           const distance = Math.hypot(dx, dy);
           const alignment = direction ? (dx * direction.x + dy * direction.y) / distance : 0;
-          const penalty = direction ? (alignment > .2 ? 0 : 100000) + distance * (1 - alignment) : Math.abs(dy) * .5;
+          const penalty = direction ? (alignment > .2 ? 0 : 100000) + 3 * distance * (1 - alignment) : Math.abs(dy) * .5;
           candidates.push({ column, row, score: distance + penalty });
         }
       }
