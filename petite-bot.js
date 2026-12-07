@@ -32,7 +32,7 @@ const banks={
  playful:{hello:['오~ 왔네?','뭐야, 이제 왔어?','안녕! 뭐 하고 왔는데?'],bye:['그래그래, 이불 잘 덮고 자~','잘 자. 내일 또 보자!'],food:['뭐 먹었는데? 나도 궁금하네.','밥은 먹고 놀아야지~'],tired:['오늘 좀 빡셌나 봐? 쉬어, 쉬어.','졸리면 자야지. 버티지 말고.'],upset:['어라. 무슨 일이야?','장난은 잠깐 접을게. 말해 봐.'],happy:['ㅋㅋㅋ 진짜?','오~ 좋네!','그래서 다음은?'],thanks:['에이, 별거 아니지~','천만에!'],sorry:['알았어, 알았어.','다음엔 말해 줘~'],miss:['오, 갑자기? 무슨 일이야?','그래서 이렇게 왔어?'],ask:['뭐가 그렇게 궁금해~?','지금? 네 말 듣고 있잖아.'],memory:['오, 어떤 얘기였더라?','기억해 둘 내용 알려 줘~'],affection:['갑자기 그런 말 하네?','고마워~'],agree:['오케이~','그렇지!'],deny:['앗, 알았어.','그럼 뭐 할까?'],fallback:['오~ 그래서?','잠깐, 그게 무슨 뜻인데?','ㅋㅋ 더 말해 봐.']},
  formal:{hello:['안녕하세요.','오셨군요. 오늘은 어떠셨나요?'],bye:['편히 주무세요.','내일 뵙겠습니다.'],food:['식사는 하셨나요?','끼니를 잘 챙기세요.'],tired:['무리하지 마시고 쉬세요.','오늘은 일찍 쉬시는 게 좋겠습니다.'],upset:['무슨 일이 있으셨나요?','천천히 말씀해 주세요.'],happy:['다행입니다.','그 이야기를 조금 더 듣고 싶네요.'],thanks:['별말씀을요.','도움이 되었다니 다행입니다.'],sorry:['괜찮습니다.','알겠습니다.'],miss:['그러셨군요. 무슨 일 있으셨나요?'],ask:['어떤 점이 궁금하신가요?','지금은 말씀을 듣고 있습니다.'],memory:['어떤 이야기였나요?'],affection:['고맙습니다.'],agree:['알겠습니다.','네.'],deny:['그렇군요. 다른 이야기를 할까요?'],fallback:['조금 더 자세히 말씀해 주세요.','듣고 있습니다.']}
 };
-const defaultState=()=>({bots:[],active:'',chats:{},notes:{},last:{},mood:{},rooms:[{id:'main',name:'본편',phase:'early'}],activeRoom:'main'});
+const defaultState=()=>({bots:[],active:'',chats:{},notes:{},last:{},mood:{},pending:{},rooms:[{id:'main',name:'본편',phase:'early'}],activeRoom:'main'});
 let context=null,dialog=null,state=defaultState(),storageKey='',lang=false;
 function read(){try{const d=JSON.parse(localStorage.getItem(storageKey)||'{}');state={...defaultState(),...d};if(!Array.isArray(state.bots))state.bots=[];if(!Array.isArray(state.rooms)||!state.rooms.length)state.rooms=defaultState().rooms;if(!state.rooms.some(x=>x.id===state.activeRoom))state.activeRoom=state.rooms[0].id;if(!d.rooms&&state.bots.find(b=>b.id==='left')?.phase)state.rooms[0].phase=state.bots.find(b=>b.id==='left').phase}catch{state=defaultState()}}
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));return true}catch{const notice=dialog&&$('#petite-bot-notice',dialog);if(notice)notice.textContent='이 기기에 저장할 공간이 부족해.';return false}}
@@ -40,6 +40,35 @@ function botFor(){return state.bots.find(x=>x.id===(context?.role?'left':state.a
 function currentRoom(){return state.rooms.find(r=>r.id===state.activeRoom)||state.rooms[0]}
 function conversationKey(roomId,botId){return roomId==='main'?botId:roomId+':'+botId}
 function roomBot(bot,room){return {...bot,phase:room.phase||'early'}}
+const replyTimers=new Map();
+let visibleChat=null;
+function replyDelay(text,speed='natural'){
+ if(speed==='instant')return 0;
+ const n=Array.from(String(text)).length, punctuation=(String(text).match(/[.!?。…\n]/g)||[]).length;
+ const base=650+Math.min(10000,n*58)+Math.min(1200,punctuation*95)+Math.random()*900;
+ return Math.round(Math.min(16000,Math.max(650,base*(speed==='fast'?.5:speed==='slow'?1.6:1))));
+}
+function finishReply(key){
+ const p=state.pending[key];if(!p)return;
+ if(p.note){const notes=state.notes[key]||(state.notes[key]=[]);if(!notes.includes(p.note))notes.push(p.note);if(notes.length>50)notes.shift()}
+ state.last[key]=p.raw;state.mood[key]=p.mood;
+ const h=state.chats[key]||(state.chats[key]=[]),b={role:'bot',text:p.text};h.push(b);if(h.length>300)h.splice(0,h.length-300);
+ delete state.pending[key];save();
+ if(visibleChat?.key===key&&visibleChat.storage===storageKey&&visibleChat.chat.isConnected){const v=visibleChat;v.chat.querySelector('.petite-bot-typing')?.remove();v.bubble(b);v.send.disabled=false;v.chat.scrollTop=v.chat.scrollHeight}
+}
+function scheduleReply(key){
+ const p=state.pending[key];if(!p)return;
+ const storage=storageKey,id=storage+'|'+key;
+ if(replyTimers.has(id))return;
+ const timer=setTimeout(()=>{replyTimers.delete(id);if(storageKey===storage&&state.pending[key]?.due===p.due)finishReply(key)},Math.max(0,p.due-Date.now()));
+ replyTimers.set(id,timer);
+}
+function cancelReply(key){const id=storageKey+'|'+key;if(replyTimers.has(id)){clearTimeout(replyTimers.get(id));replyTimers.delete(id)}delete state.pending[key]}
+function typingBubble(chat,bot){
+ if(chat.querySelector('.petite-bot-typing'))return;
+ const row=el('div','','petite-bot-typing');row.setAttribute('role','status');row.setAttribute('aria-label',bot.name+' 입력 중');
+ const dots=el('span','','petite-bot-dots');for(let i=0;i<3;i++)dots.append(el('i'));row.append(dots,el('small',bot.name+' 입력 중'));chat.append(row);chat.scrollTop=chat.scrollHeight;
+}
 const formats=[['chat','짧은 채팅','短いチャット'],['dialogue','긴 대화','長い会話'],['roleplay','대사 + 지문','台詞と描写'],['story','장문 서술','長文描写']];
 function roomFormat(room){return formats.some(f=>f[0]===room.format)?room.format:'chat'}
 function roleFor(p){
@@ -158,7 +187,7 @@ function formatReply(bot,room,result,history=[]){
  if(mode==='roleplay')return '('+start+')\n'+result.text;
  return start+'\n\n'+quote+'\n\n'+end;
 }
-window.petiteBotTest={jamo,similarity,match,respond,roleFor,seedBots,conversationKey,roomBot,roomFormat,formatReply};
+window.petiteBotTest={jamo,similarity,match,respond,roleFor,seedBots,conversationKey,roomBot,roomFormat,formatReply,replyDelay};
 function style(){if($('#petite-bot-style'))return;const s=el('style');s.id='petite-bot-style';s.textContent=String.raw`
 #petite-bot-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:88dvh;padding:0!important;border:1px solid var(--ui-line,#d6cbd3);border-radius:17px;color:var(--ui-ink,#40343e);background:var(--ui-surface,#fff);overflow:hidden;box-shadow:0 15px 65px #20192830;font:14px/1.5 var(--ui-font,system-ui)}
 #petite-bot-dialog::backdrop{background:#23192655}
@@ -179,6 +208,13 @@ function style(){if($('#petite-bot-style'))return;const s=el('style');s.id='peti
 .petite-bot-chat[data-format=story] .petite-bot-bubble{line-height:1.95;font-size:14px}
 .petite-bot-chat:is([data-format=story],[data-format=roleplay]) .petite-bot-bubble[data-role=user]{border-left:3px solid var(--ui-accent,#bca2b7)}
 
+.petite-bot-typing{display:flex;align-items:center;gap:7px;align-self:flex-start;padding:5px 8px;color:var(--ui-ink,#564b55);opacity:.8}
+.petite-bot-dots{display:flex;align-items:center;gap:4px;background:var(--ui-surface,#fff);border:1px solid var(--ui-line,#ddd);border-radius:14px;padding:8px 10px}
+.petite-bot-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:petiteBotTyping 1.15s infinite ease-in-out}
+.petite-bot-dots i:nth-child(2){animation-delay:.15s}.petite-bot-dots i:nth-child(3){animation-delay:.3s}
+@keyframes petiteBotTyping{0%,65%,100%{transform:translateY(0);opacity:.42}30%{transform:translateY(-3px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.petite-bot-dots i{animation:none}}
+#petite-bot-dialog button:disabled{opacity:.45;cursor:default}
 .petite-bot-sub{font-size:11px;opacity:.8;padding:0 12px 10px}
 .petite-bot-editor{max-height:58dvh;overflow:auto;padding:10px 14px;display:grid;gap:10px}
 .petite-bot-editor label{display:grid;gap:4px;font-size:12px;font-weight:600}
@@ -188,11 +224,11 @@ function style(){if($('#petite-bot-style'))return;const s=el('style');s.id='peti
 #petite-bot-launch{display:inline-flex!important;align-items:center;gap:5px;padding:6px 9px!important;font-size:12px!important;white-space:nowrap;margin:0!important}
 `;document.head.append(s)}
 function render(mode='chat'){
- delete dialog.dataset.chatFormat;dialog.replaceChildren();const bot=botFor(),room=currentRoom(),chatKey=bot&&conversationKey(room.id,bot.id);const head=el('div','','petite-bot-head');head.append(el('span',lang?'マイボット':'갠봇'),button('×',()=>dialog.close()));dialog.append(head);
+ visibleChat=null;delete dialog.dataset.chatFormat;dialog.replaceChildren();const bot=botFor(),room=currentRoom(),chatKey=bot&&conversationKey(room.id,bot.id);const head=el('div','','petite-bot-head');head.append(el('span',lang?'マイボット':'갠봇'),button('×',()=>dialog.close()));dialog.append(head);
  const nav=el('div','','petite-bot-nav'),sel=el('select');sel.setAttribute('aria-label','캐릭터 선택');for(const b of state.bots.filter(b=>!context?.role||b.id==='left')){const o=el('option',b.name);o.value=b.id;sel.append(o)}sel.value=bot?.id||'';sel.onchange=()=>{state.active=sel.value;save();render(mode)};if(context?.role){nav.append(el('span',context.role.botLabel+'  ↔  '+context.role.userLabel,'petite-bot-role'),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')))}else nav.append(sel,button('+',()=>{const b={id:'bot-'+Date.now(),name:'새 캐릭터',style:'cold',address:'',personality:'',rules:'',facts:'',examples:''};state.bots.push(b);state.active=b.id;save();render('edit')}),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')));dialog.append(nav);
  const rooms=el('div','','petite-bot-roombar'),roomSelect=el('select');roomSelect.setAttribute('aria-label','대화방 선택');for(const r of state.rooms){const o=el('option',r.name);o.value=r.id;roomSelect.append(o)}roomSelect.value=room.id;roomSelect.onchange=()=>{state.activeRoom=roomSelect.value;save();render(mode)};rooms.append(roomSelect,button('＋ 새 방',()=>{const id=globalThis.crypto?.randomUUID?.()||'room-'+Date.now();state.rooms.push({id,name:'새 대화방 '+state.rooms.length,phase:'early'});state.activeRoom=id;save();render('room')}),button('방 설정',()=>render(mode==='room'?'chat':'room')));dialog.append(rooms);
  if(!bot)return;
- if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of [['early','스승과 제자 · 초기'],['estranged','갈등 이후 · 단절기']]){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l)}const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
+ if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of [['early','스승과 제자 · 초기'],['estranged','갈등 이후 · 단절기']]){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l)}const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const speedLabel=el('label','답장 속도'),speed=el('select');for(const [k,v] of [['natural','자연스럽게'],['fast','빠르게'],['slow','느긋하게'],['instant','즉시']]){const o=el('option',v);o.value=k;speed.append(o)}speed.value=room.replySpeed||'natural';speed.onchange=()=>{room.replySpeed=speed.value;save()};speedLabel.append(speed);ed.append(speedLabel);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const key of Object.keys(state.pending))if(key.startsWith(room.id+':'))cancelReply(key);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
  if(mode==='edit'){
  const ed=el('div','','petite-bot-editor');function field(name,key,tag='input',placeholder=''){const l=el('label',name),n=el(tag);n.value=bot[key]||'';n.placeholder=placeholder;n.oninput=()=>{bot[key]=n.value;save()};l.append(n);ed.append(l)}
  if(!context?.role)field('이름','name');field('상대 호칭','address');field('성격 메모 (참고용)','personality','textarea','예: 무심함, 장난을 잘 침');
@@ -200,12 +236,14 @@ function render(mode='chat'){
  field('반응 규칙 (한 줄에 하나)','rules','textarea','뭐해|머해|뭐함 => 일하고 있어.|왜.');
  field('캐릭터 사실·질문과 답변','facts','textarea','좋아하는 음식|최애 음식 => 커피.');
  field('실제 대사 예시','examples','textarea','나: 뭐해?\n캐릭터: 별거 안 해.\n나: 안녕\n캐릭터: 왔어?');
- const actions=el('div','','petite-bot-actions');actions.append(button('완료',()=>render()),button('대화 초기화',()=>{if(confirm('현재 방의 대화 기록을 지울까?')){delete state.chats[chatKey];delete state.last[chatKey];delete state.mood[chatKey];save();render('edit')}}),button('기억 초기화',()=>{if(confirm('현재 방에 저장한 기억을 지울까?')){delete state.notes[chatKey];save()}}),button('캐릭터 삭제',()=>{if(!context?.role&&state.bots.length>1&&confirm('캐릭터와 기록을 삭제할까?')){state.bots=state.bots.filter(x=>x.id!==bot.id);for(const r of state.rooms){const key=conversationKey(r.id,bot.id);for(const field of ['chats','notes','last','mood'])delete state[field][key]}state.active=state.bots[0].id;save();render('edit')}}));ed.append(actions,el('small','규칙은 왼쪽 표현 => 오른쪽 답변 후보로 적고 |로 나눠. 대사 예시는 나: / 캐릭터: 형식도 지원해. 비슷한 표현은 자모와 글자 조각으로 찾지만, 성격 메모의 자유 서술 자체는 자동 학습하지 않아.'));dialog.append(ed);
+ const actions=el('div','','petite-bot-actions');actions.append(button('완료',()=>render()),button('대화 초기화',()=>{if(confirm('현재 방의 대화 기록을 지울까?')){cancelReply(chatKey);delete state.chats[chatKey];delete state.last[chatKey];delete state.mood[chatKey];save();render('edit')}}),button('기억 초기화',()=>{if(confirm('현재 방에 저장한 기억을 지울까?')){delete state.notes[chatKey];save()}}),button('캐릭터 삭제',()=>{if(!context?.role&&state.bots.length>1&&confirm('캐릭터와 기록을 삭제할까?')){state.bots=state.bots.filter(x=>x.id!==bot.id);for(const r of state.rooms){const key=conversationKey(r.id,bot.id);cancelReply(key);for(const field of ['chats','notes','last','mood'])delete state[field][key]}state.active=state.bots[0].id;save();render('edit')}}));ed.append(actions,el('small','규칙은 왼쪽 표현 => 오른쪽 답변 후보로 적고 |로 나눠. 대사 예시는 나: / 캐릭터: 형식도 지원해. 비슷한 표현은 자모와 글자 조각으로 찾지만, 성격 메모의 자유 서술 자체는 자동 학습하지 않아.'));dialog.append(ed);
  }else{
  const format=roomFormat(room);dialog.dataset.chatFormat=format;const chat=el('div','','petite-bot-chat');chat.dataset.format=format;chat.setAttribute('role','log');chat.setAttribute('aria-live','polite');const history=state.chats[chatKey]||[];
  function bubble(item){const b=el('div',item.text,'petite-bot-bubble');b.dataset.role=item.role;chat.append(b)}
  if(!history.length)bubble({role:'bot',text:bot.role==='master'?(room.phase==='estranged'?'무슨 일이지.':'무슨 일이냐.'):bot.role==='jooyoung'?'왔어?':bot.name+' · '+(bot.style==='formal'?'안녕하세요.':'왔어?')});else history.forEach(bubble);
- const form=el('form','','petite-bot-form'),input=el(format==='chat'?'input':'textarea');if(format!=='chat')input.rows=3;input.placeholder=context?.role?context.role.user+' 입장에서 입력':'메시지 입력';input.maxLength=format==='chat'?500:4000;input.autocomplete='off';input.setAttribute('aria-label','메시지');const send=el('button','보내기');send.type='submit';form.append(input,send);form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text)return;const h=state.chats[chatKey]||(state.chats[chatKey]=[]);const u={role:'user',text};h.push(u);bubble(u);const activeBot=roomBot(bot,room);const result=respond(activeBot,text.slice(0,1800),h,state.notes[chatKey]||[],state.last[chatKey],state.mood[chatKey]);const displayed=formatReply(activeBot,room,result,h);if(result.note){const notes=state.notes[chatKey]||(state.notes[chatKey]=[]);if(!notes.includes(result.note))notes.push(result.note);if(notes.length>50)notes.shift()}state.last[chatKey]=result.text;state.mood[chatKey]=result.mood;const b={role:'bot',text:displayed};h.push(b);if(h.length>300)h.splice(0,h.length-300);bubble(b);input.value='';save();chat.scrollTop=chat.scrollHeight;input.focus()};dialog.append(chat,form,el('div',(formats.find(f=>f[0]===format)?.[lang?2:1]||'')+' · 기기 내 규칙형 대화 · AI API 없음','petite-bot-sub'));requestAnimationFrame(()=>chat.scrollTop=chat.scrollHeight)
+ const form=el('form','','petite-bot-form'),input=el(format==='chat'?'input':'textarea');if(format!=='chat')input.rows=3;input.placeholder=context?.role?context.role.user+' 입장에서 입력':'메시지 입력';input.maxLength=format==='chat'?500:4000;input.autocomplete='off';input.setAttribute('aria-label','메시지');const send=el('button','보내기');send.type='submit';form.append(input,send);visibleChat={key:chatKey,storage:storageKey,chat,bubble,send};
+ if(state.pending[chatKey]){send.disabled=true;typingBubble(chat,bot);scheduleReply(chatKey)}
+ form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text||state.pending[chatKey])return;const h=state.chats[chatKey]||(state.chats[chatKey]=[]);const u={role:'user',text};h.push(u);bubble(u);const activeBot=roomBot(bot,room);const result=respond(activeBot,text.slice(0,1800),h,state.notes[chatKey]||[],state.last[chatKey],state.mood[chatKey]);const displayed=formatReply(activeBot,room,result,h);const delay=replyDelay(displayed,room.replySpeed);state.pending[chatKey]={text:displayed,raw:result.text,mood:result.mood,note:result.note,due:Date.now()+delay};input.value='';save();if(delay===0){finishReply(chatKey)}else{send.disabled=true;typingBubble(chat,bot);scheduleReply(chatKey)}chat.scrollTop=chat.scrollHeight;input.focus()};dialog.append(chat,form,el('div',(formats.find(f=>f[0]===format)?.[lang?2:1]||'')+' · 기기 내 규칙형 대화 · AI API 없음','petite-bot-sub'));requestAnimationFrame(()=>chat.scrollTop=chat.scrollHeight)
  }
  const notice=el('div','','petite-bot-sub');notice.id='petite-bot-notice';dialog.append(notice)
 }
