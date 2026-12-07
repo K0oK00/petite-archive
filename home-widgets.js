@@ -15,10 +15,10 @@
     let h=fixed?base.h+randomBetween(-19,19):randomBetween(0,360);
     if(!fixed&&Number.isFinite(prev.h)&&Math.abs((h-prev.h+540)%360-180)<55)h+=110+randomBetween(0,85);
     paletteHistory.set(scope,{mode,h});
-    const s=randomBetween(m[0],m[1]),offset=fixed?randomBetween(-24,24):[0,27,-35,60,145,180][Math.floor(Math.random()*6)],h2=h+offset;
+    const s=fixed&&base.s<.12?randomBetween(0,9):fixed&&base.s<.35?randomBetween(Math.max(10,m[0]*.45),Math.min(46,m[1]*.65)):randomBetween(m[0],m[1]),offset=fixed?randomBetween(-24,24):[0,27,-35,60,145,180][Math.floor(Math.random()*6)],h2=h+offset;
     const bg=hslHex(h,s*.48,randomBetween(m[2],m[3])),surface=hslHex(h2,s*.42,dark?randomBetween(23,34):randomBetween(96,99)),soft=hslHex(h2,s*.67,dark?randomBetween(29,42):randomBetween(73,88)),accent=hslHex(h,s,randomBetween(m[4],m[5])),text=dark?hslHex(h2,12,96):hslHex(h,Math.min(42,s),randomBetween(12,23)),border=hslHex(h2,s*.66,dark?randomBetween(35,48):randomBetween(64,85));
     const card={background:bg,text,accent,border},dates={todayFill:soft,todayText:inkFor(soft),selectedFill:accent,selectedText:inkFor(accent),weekday:accent};
-    const effects=Array.from({length:Math.max(1,count)},(_,i)=>hslHex(h+(fixed?randomBetween(-24,24):i*offset+randomBetween(-16,16)),Math.max(9,s+randomBetween(-14,16)),dark?randomBetween(47,87):randomBetween(40,94)));
+    const effects=Array.from({length:Math.max(1,count)},(_,i)=>hslHex(h+(fixed?randomBetween(-24,24):i*offset+randomBetween(-16,16)),fixed&&base.s<.12?randomBetween(0,10):Math.max(9,s+randomBetween(-14,16)),dark?randomBetween(47,87):randomBetween(40,94)));
     // Pair page stays legible with existing theme styles; dark looks remain available on widgets.
     const pageBg=dark?hslHex(h,22,88):bg,pageSurface=dark?hslHex(h2,15,96):surface,pageAccent=dark?hslHex(h,s,36):accent;
     return {card,dates,effects,page:[pageAccent,soft,pageBg,pageSurface,border],wheel:[accent,border,soft,bg,text]};
