@@ -99,9 +99,11 @@
     if (hasPopover) settings.setAttribute('popover', 'manual');
     let settingsPage = 'design';
     let settingsOpen = false;
+    let settingsAnchor;
     function closeSettings() {
       if (!settingsOpen) return;
       settingsOpen = false;
+      settingsAnchor = null;
       if (hasPopover) settings.hidePopover();
       settings.hidden = true;
       wrap.classList.remove('widget-settings-visible');
@@ -806,6 +808,7 @@
         const visiblePage = pages.find(([page]) => page === key)?.[2];
         if (key === 'colors' || key === 'dates') visiblePage.prepend(previewCard);
         else if (previewCard.parentElement !== appearanceGroup) appearanceGroup.prepend(previewCard);
+        if (settingsOpen) placeSettings();
       };
       for (const [key, name] of pages) {
         const tab = button(name, () => showPage(key));
@@ -816,9 +819,61 @@
       showPage(settingsPage);
     }
 
+    function settingsPosition(anchor, panel, viewport, scrollRoom) {
+      const gap = 10, edge = 10;
+      const maxLeft = Math.max(edge, viewport.width - panel.width - edge);
+      const maxTop = Math.max(edge, viewport.height - panel.height - edge);
+      const alignedTop = cap(anchor.top, edge, maxTop);
+      if (anchor.right + gap <= maxLeft) return { left: anchor.right + gap, top: alignedTop, scroll: 0 };
+      if (anchor.left - gap - panel.width >= edge) {
+        return { left: anchor.left - gap - panel.width, top: alignedTop, scroll: 0 };
+      }
+      const left = cap(anchor.left + (anchor.width - panel.width) / 2, edge, maxLeft);
+      const below = anchor.bottom + gap;
+      const above = anchor.top - gap - panel.height;
+      if (below <= maxTop) return { left, top: cap(below, edge, maxTop), scroll: 0 };
+      if (above >= edge) return { left, top: cap(above, edge, maxTop), scroll: 0 };
+
+      const toBelow = below - maxTop;
+      const toAbove = edge - above;
+      const canFitBoth = anchor.height + panel.height + gap + 2 * edge <= viewport.height;
+      if (canFitBoth && scrollRoom) {
+        const choices = [
+          { scroll: toBelow, top: maxTop, fits: scrollRoom.down >= toBelow },
+          { scroll: -toAbove, top: edge, fits: scrollRoom.up >= toAbove }
+        ].filter(option => option.fits).sort((a, b) => Math.abs(a.scroll) - Math.abs(b.scroll));
+        if (choices.length) return { left, top: choices[0].top, scroll: choices[0].scroll };
+      }
+      return { left, top: toBelow <= toAbove ? maxTop : edge, scroll: 0 };
+    }
+
+    function placeSettings(makeRoom = false) {
+      if (!settingsAnchor) return;
+      const viewport = {
+        width: document.documentElement.clientWidth,
+        height: window.innerHeight
+      };
+      const page = document.scrollingElement;
+      const scrollRoom = makeRoom && page ? {
+        up: page.scrollTop,
+        down: Math.max(0, page.scrollHeight - viewport.height - page.scrollTop)
+      } : null;
+      const position = settingsPosition(settingsAnchor, settings.getBoundingClientRect(), viewport, scrollRoom);
+      if (position.scroll) {
+        const before = window.scrollY;
+        window.scrollBy({ top: position.scroll, behavior: 'instant' });
+        const shift = window.scrollY - before;
+        settingsAnchor = { ...settingsAnchor, top: settingsAnchor.top - shift, bottom: settingsAnchor.bottom - shift };
+      }
+      settings.style.setProperty('--widget-settings-x', position.left + 'px');
+      settings.style.setProperty('--widget-settings-y', position.top + 'px');
+    }
+
     function showSettings(id) {
       selected = id;
       if (!settingsOpen) settingsPage = 'design';
+      const { top, right, bottom, left, width, height } = sections[id].getBoundingClientRect();
+      settingsAnchor = { top, right, bottom, left, width, height };
       renderSettings();
       if (!settingsOpen) {
         settings.hidden = false;
@@ -826,6 +881,7 @@
         settingsOpen = true;
         wrap.classList.add('widget-settings-visible');
       }
+      placeSettings(true);
       settings.querySelector('.widget-settings-tabs [aria-pressed=true]')?.focus({ preventScroll: true });
     }
 

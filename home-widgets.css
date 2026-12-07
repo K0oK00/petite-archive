@@ -41,7 +41,7 @@
 .widget-edge-nw,.widget-edge-se{cursor:nwse-resize}
 .archive-home-widget.is-resizing{outline:1px solid var(--ui-accent);outline-offset:-1px}
 body #app .widget-settings{
- position:fixed;inset:max(18px,calc(env(safe-area-inset-top) + 10px)) 18px auto auto;z-index:2147483000;
+ position:fixed;inset:var(--widget-settings-y,18px) auto auto var(--widget-settings-x,18px);z-index:2147483000;
  box-sizing:border-box;width:min(18rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);
  padding:14px 16px 16px;margin:0;border:1px solid var(--petite-border);border-radius:15px;
  color:var(--ui-ink);background:var(--ui-surface,#fff);pointer-events:auto;
@@ -66,7 +66,6 @@ body #app .widget-settings-fields :is(select,textarea,input){min-width:0;width:1
 body #app .widget-settings-fields>button{justify-self:start;margin:0}
 @media(max-width:600px){
  body #app .widget-settings{
-  inset:max(10px,calc(env(safe-area-inset-top) + 5px)) 10px auto auto;
   width:min(19rem,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);padding:12px 14px
  }
 }
