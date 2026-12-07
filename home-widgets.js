@@ -266,6 +266,10 @@
       ['rounded', t('둥글게', '角丸')], ['pill', t('원형', '丸')],
       ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')]
     ];
+    const calendarShapes = [
+      ['classic', t('기본', '標準')], ['wall', t('벽걸이', '壁掛け')],
+      ['desk', t('탁상', '卓上')], ['planner', t('플래너', '手帳')]
+    ];
     const calendarFonts = [
       ['default', t('기본', '標準')], ['dodum', t('둥글', '丸ゴシック')],
       ['gaegu', t('손글씨', '手書き')], ['mono', t('고정폭', '等幅')]
@@ -407,6 +411,7 @@
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
       if (id === 'calendar') {
+        card.dataset.calendarShape = appearance.calendarShape || 'classic';
         card.dataset.calendarFont = appearance.calendarFont || 'default';
         card.dataset.calendarTheme = appearance.calendarTheme || 'none';
       }
@@ -937,7 +942,12 @@
         group.append(items);
         return group;
       }
-      appearanceGroup.append(previewCard,
+      appearanceGroup.append(previewCard);
+      if (id === 'calendar') appearanceGroup.append(
+        styleChoices(t('달력 모양', 'カレンダーの形'), calendarShapes, appearance.calendarShape || 'classic', 'calendar',
+          calendarShape => updateAppearance({ calendarShape }))
+      );
+      appearanceGroup.append(
         styleChoices(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain', 'card',
           design => updateAppearance({ design }))
       );

@@ -328,3 +328,63 @@ body #app .widget-settings .widget-settings-close{
  position:relative;z-index:5;flex:0 0 34px;min-width:34px;min-height:34px;
  pointer-events:auto;touch-action:manipulation
 }
+
+/* Calendar layouts share the same date controls and event list. */
+:is(.archive-home-widget[data-calendar-shape=wall] .widget-calendar-content,.widget-theme-preview[data-calendar-shape=wall]){
+ position:relative;padding-top:13px
+}
+:is(.archive-home-widget[data-calendar-shape=wall] .widget-calendar-content,.widget-theme-preview[data-calendar-shape=wall])::before,
+:is(.archive-home-widget[data-calendar-shape=wall] .widget-calendar-content,.widget-theme-preview[data-calendar-shape=wall])::after{
+ content:"";position:absolute;top:0;width:7px;height:13px;box-sizing:border-box;
+ border:2px solid var(--widget-accent,var(--ui-accent));border-radius:5px;pointer-events:none
+}
+[data-calendar-shape=wall] .widget-calendar-content::before,.widget-theme-preview[data-calendar-shape=wall]::before{left:28%}
+[data-calendar-shape=wall] .widget-calendar-content::after,.widget-theme-preview[data-calendar-shape=wall]::after{right:28%}
+[data-calendar-shape=wall] .archive-widget-heading{
+ justify-content:center;margin-top:4px;padding:4px;background:var(--ui-soft);border-radius:8px
+}
+[data-calendar-shape=wall] .archive-widget-heading h3{display:none}
+
+[data-calendar-shape=desk] .widget-calendar-content{
+ display:grid;grid-template-columns:minmax(76px, 1fr) minmax(0, 2fr);column-gap:8px
+}
+[data-calendar-shape=desk] .archive-widget-heading{
+ align-items:center;justify-content:center;align-content:center;text-align:center;
+ margin:0;padding:3px;border-radius:9px;background:var(--ui-soft)
+}
+[data-calendar-shape=desk] .archive-month-controls{
+ display:grid;grid-template-columns:1fr 1fr;gap:0;width:100%
+}
+[data-calendar-shape=desk] .archive-month-controls span{
+ grid-area:1/1/2/-1;white-space:normal;font-size:13px;font-weight:700
+}
+[data-calendar-shape=desk] .archive-month-controls button{min-width:0}
+[data-calendar-shape=desk] .archive-calendar-events{grid-column:1/-1}
+.widget-theme-preview[data-calendar-shape=desk]{
+ display:grid;grid-template-columns:1fr 2fr;align-items:stretch;gap:6px
+}
+.widget-theme-preview[data-calendar-shape=desk] h3{
+ background:var(--ui-soft);border-radius:6px;padding:4px;text-align:center;align-content:center
+}
+.widget-theme-preview[data-calendar-shape=desk] .widget-preview-dates{margin-top:0;align-items:center}
+
+:is([data-calendar-shape=planner] .archive-calendar-grid,.widget-theme-preview[data-calendar-shape=planner] .widget-preview-dates){
+ --calendar-grid-line:var(--widget-border,var(--petite-border));
+ display:grid;gap:1px;padding:1px;border-radius:7px;background:var(--calendar-grid-line);overflow:hidden
+}
+:is([data-calendar-shape=planner] .archive-calendar-grid>*,.widget-theme-preview[data-calendar-shape=planner] .widget-preview-dates>span){
+ background:var(--widget-background,var(--ui-surface));border-radius:0
+}
+body :is(#app,.widget-drag-portal) [data-calendar-shape=planner] .archive-calendar-grid button:not([aria-pressed=true],.is-today){
+ background:var(--widget-background,var(--ui-surface))!important;border-radius:0
+}
+body :is(#app,.widget-drag-portal) [data-calendar-shape=planner] .archive-calendar-day{min-height:36px}
+.widget-theme-preview[data-calendar-shape=planner] .widget-preview-dates{grid-template-columns:1fr 1fr}
+.widget-style-sample[data-sample^=calendar-]{width:20px;height:15px;border-radius:2px}
+.widget-style-sample[data-sample=calendar-wall]{border-top:4px double currentColor}
+.widget-style-sample[data-sample=calendar-desk]{border-left:6px solid currentColor}
+.widget-style-sample[data-sample=calendar-planner]{
+ background:linear-gradient(90deg,transparent 45%,currentColor 45% 53%,transparent 53%),
+ linear-gradient(transparent 43%,currentColor 43% 54%,transparent 54%)
+}
+body #app .widget-settings .widget-theme-preview[data-calendar-shape=wall]{padding-top:16px}
