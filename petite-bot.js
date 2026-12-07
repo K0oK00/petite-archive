@@ -235,7 +235,7 @@ function contextualReply(bot,text,history,prev){
  const current=threadSubject(bot,text);
  let subject=current||lastBot?.thread||threadSubject(bot,previous);
  if(!subject||!['mana','formula','research','book','training','work','meal','sleep','task'].includes(subject))return null;
- const follow=/^(왜요?|왜그런데요?|어떻게요?|어떻게하면돼요?|그럼요?|그럼어떻게해요?|그게뭔데요?|어느부분이요?|뭐부터요?|무슨뜻이에요?|모르겠어요|잘모르겠어요|이해가안돼요|안돼요|안되는데요|네|넹|응|예|알겠어요|알겠습니다|아니요|아직이요|아직|다했어요|끝났어요|됐어요|성공했어요|실패했어요|다시해볼게요|해볼게요|정말요|진짜요|맞아요|맞아|조금이요|조금|한번만더요|다시요)$/.test(s);
+ const follow=/^(왜요?|왜그런데요?|어떻게요?|어떻게하면돼요?|그럼요?|그럼어떻게해요?|그게뭔데요?|어느부분이요?|어디부터요?|어디서부터요?|무엇부터요?|뭐부터요?|무슨뜻이에요?|모르겠어요|잘모르겠어요|이해가안돼요|안돼요|안되는데요|네|넹|응|예|알겠어요|알겠습니다|아니요|아직이요|아직|다했어요|끝났어요|됐어요|성공했어요|실패했어요|다시해볼게요|해볼게요|정말요|진짜요|맞아요|맞아|조금이요|조금|한번만더요|다시요)$/.test(s);
  const step=/처음부터|어디서부터|어디부터|어느부분|어떤부분|무엇부터|뭐부터|어떻게|모르겠|이해가안|틀렸|실패|안돼|안되/.test(s);
  const done=/^(다했어요|끝났어요|됐어요|성공했어요|알겠어요|알겠습니다|다시해볼게요|해볼게요)$/.test(s);
  if(!current&&!follow)return null;
