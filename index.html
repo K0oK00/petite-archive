@@ -1445,6 +1445,17 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
   }
  });
  actions.append(save,action(t('취소','キャンセル'),()=>editor?.close()));
+ if(widgetId!=='banner'){
+  const remove=action(t('위젯 삭제','ウィジェットを削除'),async()=>{
+   if(busy||cropping||!validOwner()||!confirm(t('사진 위젯을 삭제할까요?','写真ウィジェットを削除しますか？')))return;
+   busy=true;body.inert=true;
+   try{
+    await changePetitePhotoWidgets(scope,items=>items.filter((p,i)=>(p.id||'photo'+i)!==widgetId),widgetId);
+    committed=true;editor?.close();
+   }catch(error){busy=false;body.inert=false;status.textContent=error.message}
+  });
+  remove.className='widget-text-action';panes.design.append(remove);
+ }
  body.append(tabs,...Object.values(panes),actions,status);
  select('photo');
  const editor=window.openPetiteBannerWindow?.(banner,widgetId==='banner'?t('배너 꾸미기','バナーの装飾'):t('사진 위젯 꾸미기','写真ウィジェットの装飾'),body,()=>{
@@ -1454,6 +1465,27 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
  if(editor&&!closed)document.querySelector('.banner-widget-settings').dataset.bannerKey=editorKey;
 }
 const petiteWidgetDrafts={};
+function bindPetitePhotoEditor(widget,open){
+ widget.petiteOpenEditor=open;
+ widget.tabIndex=0;
+ widget.setAttribute('aria-label','두 번 눌러 꾸미기 / ダブルタップで装飾');
+ widget.onkeydown=e=>{if(e.target===widget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}};
+ let firstTap,touchStart,lastTouchOpen=0;
+ widget.ondblclick=e=>{if(!e.target.closest('button')&&performance.now()-lastTouchOpen>450)open()};
+ widget.ontouchstart=e=>{
+  const touch=e.touches[0];
+  touchStart=e.touches.length===1&&!e.target.closest('button')?{id:touch.identifier,x:touch.clientX,y:touch.clientY,time:performance.now()}:null;
+ };
+ widget.ontouchcancel=()=>{touchStart=firstTap=null};
+ widget.ontouchend=e=>{
+  const start=touchStart;touchStart=null;
+  const touch=[...e.changedTouches].find(item=>item.identifier===start?.id),now=performance.now();
+  if(!touch||now-start.time>260||Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>9){firstTap=null;return}
+  if(firstTap&&now-firstTap.time<380&&Math.hypot(touch.clientX-firstTap.x,touch.clientY-firstTap.y)<26){
+   firstTap=null;lastTouchOpen=now;if(e.cancelable)e.preventDefault();open();
+  }else firstTap={time:now,x:touch.clientX,y:touch.clientY};
+ };
+}
 function petiteWidgetsRender(host,banner,d,scope){
  const key=scope==='home'?'home':pair?.id;if(!key)return;
  const old=petiteWidgetDrafts[key]||{};const layout=d.widgetLayout||old.layout||{};petiteWidgetDrafts[key]={layout};
@@ -1467,13 +1499,7 @@ function petiteWidgetsRender(host,banner,d,scope){
   box.style.setProperty('--hero-height',Math.max(44,Math.min(600,Number(config.bannerHeight)||180))+'px');
   paintPetiteBanner(box,config,scope);host.append(box);widgets.push(box);
   if(user&&(scope==='home'||pair?.owner_id===user.id)){
-   const edit=node('button','✎');edit.type='button';edit.className='petite-image-change-v44';edit.title='사진 위젯 꾸미기 / 写真の装飾';edit.setAttribute('aria-label',edit.title);
-   const editPhoto=()=>openPetiteBannerEditor(host,box,config,scope,key,layout,id);
-   edit.onclick=editPhoto;box.append(edit);
-   box.ondblclick=e=>{if(!e.target.closest('button'))editPhoto()};
-   const del=node('button','×');del.type='button';del.className='petite-photo-remove';del.title='위젯 삭제 / 削除';del.setAttribute('aria-label',del.title);
-   del.onclick=run(async()=>{if(!confirm('사진 위젯을 삭제할까요?'))return;await changePetitePhotoWidgets(scope,items=>items.filter((p,i)=>(p.id||'photo'+i)!==id),id)});
-   box.append(del);
+   bindPetitePhotoEditor(box,()=>openPetiteBannerEditor(host,box,config,scope,key,layout,id));
   }
  });
  const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
@@ -1484,27 +1510,9 @@ function petiteWidgetsRender(host,banner,d,scope){
  const canDecorate=!!user&&(scope==='home'||pair?.owner_id===user.id);
  const openEditor=()=>openPetiteBannerEditor(host,banner,d,scope,key,layout);
  imageEdit.onclick=openEditor;
- banner.ondblclick=event=>{
-  if(canDecorate&&!event.target.closest('button'))openEditor();
- };
- let firstTap,touchStart;
- banner.ontouchstart=event=>{
-  const touch=event.touches[0];
-  touchStart=canDecorate&&event.touches.length===1&&!event.target.closest('button')
-   ?{id:touch.identifier,x:touch.clientX,y:touch.clientY,time:performance.now()}:null;
- };
- banner.ontouchcancel=()=>{touchStart=firstTap=null};
- banner.ontouchend=event=>{
-  const start=touchStart;touchStart=null;
-  const touch=[...event.changedTouches].find(item=>item.identifier===start?.id);
-  const now=performance.now();
-  if(!touch||now-start.time>260||Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>9){firstTap=null;return}
-  if(firstTap&&now-firstTap.time<380&&Math.hypot(touch.clientX-firstTap.x,touch.clientY-firstTap.y)<26){
-   firstTap=null;event.preventDefault();openEditor();
-  }else firstTap={time:now,x:touch.clientX,y:touch.clientY};
- };
- if(scope==='home')banner.append(imageEdit);
- else{
+ if(canDecorate)bindPetitePhotoEditor(banner,openEditor);
+ else{banner.ondblclick=banner.ontouchstart=banner.ontouchcancel=banner.ontouchend=null;banner.petiteOpenEditor=null;banner.removeAttribute('tabindex');banner.onkeydown=null}
+ if(scope==='pair'){
   const tools=$('pairColorTools');
   tools.querySelector('.pair-banner-image-action')?.remove();
   $('pairOptions').hidden=!canDecorate;
@@ -1578,7 +1586,7 @@ async function addPetitePhotoWidget(scope){
  await changePetitePhotoWidgets(scope,items=>[...items,{id,decor:{bannerTextVisible:'off',bannerHeight:180}}]);
  const host=scope==='home'?$('landing'):$('detail');
  const box=[...host.querySelectorAll(':scope > .petite-photo-widget')].find(el=>el.dataset.widgetId===id);
- if(box){box.scrollIntoView({block:'nearest',behavior:'instant'});box.querySelector('.petite-image-change-v44')?.click()}
+ if(box){box.scrollIntoView({block:'nearest',behavior:'instant'});box.petiteOpenEditor?.()}
 }
 function petiteDecorFields(initial,onPreview,scopeFn){
  let d={...petiteDecorDefaults,...initial};const root=node('div','');root.className='petite-decor-fields';const ja=$('lang').value==='ja';
