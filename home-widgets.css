@@ -539,7 +539,6 @@ body #app .petite-widget-v39>:is(.resize-left,.resize-right){
 .widget-calendar-theme > .widget-calendar-illustration{aspect-ratio:5/2;border-radius:4px}
 .widget-theme-preview > .widget-calendar-illustration{margin-bottom:5px}
 
-body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-fit=contain]{background-size:contain!important}
 body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-shape]{
  background-color:var(--banner-color,var(--ui-soft))!important;
 }
@@ -605,9 +604,8 @@ body #app :is(#landing,#detail) > .petite-hero-v35 > img.banner-media{
  position:absolute!important;inset:0!important;z-index:0;display:block!important;
  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
  margin:0!important;padding:0!important;border:0!important;pointer-events:none;
- object-fit:cover!important;object-position:var(--banner-media-position,center)!important;
+ object-fit:contain!important;object-position:var(--banner-media-position,center)!important;
 }
-body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-fit=contain] > img.banner-media{object-fit:contain!important}
 body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > img.banner-media{filter:brightness(.74)}
 
 .banner-particles i{
@@ -668,4 +666,19 @@ body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > img.ba
  28%{opacity:.9}
  63%{transform:translateX(17px)}
  100%{bottom:111%;opacity:0;transform:translateX(-12px) scale(1.14)}
+}
+
+body #app :is(#landing,#detail) > .petite-hero-v35{container-type:size}
+body #app :is(#landing,#detail) > .petite-hero-v35 > .hero-caption{
+ box-sizing:border-box;max-width:94%;font-size:clamp(8px,min(5cqw,12cqh),34px)!important;
+ padding:clamp(1px,2.3cqh,9px) clamp(2px,2.7cqw,16px);
+}
+body #app :is(#landing,#detail) > .petite-hero-v35 > .hero-day{
+ box-sizing:border-box;max-width:90%;overflow-wrap:anywhere;
+ font-size:clamp(7px,min(3.2cqw,7.5cqh),12px);
+ padding:clamp(1px,1.5cqh,6px) clamp(2px,2cqw,12px);
+ bottom:clamp(2px,3cqh,10px);
+}
+body #app :is(#landing,#detail) > .petite-hero-v35:has(.petite-image-change-v44) > .hero-day:is([data-align=right],:not([data-align])){
+ right:clamp(2px,12cqw,46px)!important;max-width:76%;
 }

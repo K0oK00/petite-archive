@@ -1137,7 +1137,6 @@ function playBannerSlides(banner,decor){
 function paintPetiteBanner(banner,decor,scope,loadImage=true){
  if(loadImage)playBannerSlides(banner,decor);
  banner.style.setProperty('--banner-media-position',decor.bannerPosition||'center');
- banner.dataset.bannerFit=decor.bannerFit==='contain'?'contain':'cover';
  banner.dataset.bannerShape=['round','square','postcard'].includes(decor.bannerShape)?decor.bannerShape:'round';
  banner.dataset.bannerCaption=['center','left','right'].includes(decor.bannerCaption)?decor.bannerCaption:'center';
  banner.dataset.bannerTint=decor.bannerTint==='on'?'on':'off';
@@ -1318,8 +1317,6 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  field(panes.photo,'bannerInterval',t('넘기는 간격','切り替え間隔'),String(draft.bannerInterval||6),
   [3,6,10,15,30].map(time=>[String(time),time+t('초','秒')]));
  refreshSlide();
- field(panes.photo,'bannerFit',t('사진 맞춤','画像の収め方'),draft.bannerFit||'cover',
-  [['cover',t('꽉 채우기','全体を覆う')],['contain',t('전체 보기','全体を表示')]]);
  field(panes.photo,'bannerPosition',t('사진 위치','画像の位置'),draft.bannerPosition||'center',
   [['center',t('가운데','中央')],['top',t('위','上')],['bottom',t('아래','下')]]);
  field(panes.design,'bannerShape',t('배너 모서리','バナーの角'),draft.bannerShape||'round',
@@ -1339,7 +1336,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
    status.textContent=t('HTTPS 사진 주소를 입력해 줘.','HTTPSの画像URLを入力してください。');return;
   }
   const patch={};
-  for(const name of ['bannerFit','bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor','bannerAuto','bannerInterval']){
+  for(const name of ['bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor','bannerAuto','bannerInterval']){
    if(draft[name]!==initial[name])patch[name]=draft[name];
   }
   busy=true;save.disabled=true;body.inert=true;status.textContent=t('저장 중…','保存中…');
@@ -2776,7 +2773,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=38">
+<link rel="stylesheet" href="./home-widgets.css?v=39">
 <script src="./photo-crop.js?v=2"></script>
 <script src="./home-widgets.js?v=35"></script>
 <script>
