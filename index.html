@@ -1030,6 +1030,88 @@ const bannerEffects={
  leaves:{label:['가을 낙엽','秋の落ち葉'],color:'#e99b62',count:12,speed:4.8},
  confetti:{label:['색종이','紙吹雪'],color:'#d6a7f8',count:16,speed:3.3}
 };
+// Shared, independent overlay animations: the card's geometry is never transformed.
+const petiteExtraEffects={
+ hearts:{...bannerEffects.hearts},rain:{...bannerEffects.rain},snow:{...bannerEffects.snow},blossom:{...bannerEffects.blossom},stars:{...bannerEffects.stars},fireflies:{...bannerEffects.fireflies},bubbles:{...bannerEffects.bubbles},leaves:{...bannerEffects.leaves},confetti:{...bannerEffects.confetti},
+ petals:{label:['꽃비','花吹雪'],glyph:'✿',color:'#f7a6c3',count:12,speed:5},
+ butterflies:{label:['나비','蝶'],glyph:'ʚɞ',color:'#c7a7f3',count:8,speed:6},
+ ribbons:{label:['리본','リボン'],glyph:'୨୧',color:'#f3b1cf',count:9,speed:5},
+ diamonds:{label:['다이아 반짝이','ダイヤの輝き'],glyph:'◇',color:'#fff0b9',count:12,speed:3},
+ music:{label:['음표','音符'],glyph:'♪',color:'#b7b8f6',count:9,speed:5},
+ clouds:{label:['구름','雲'],glyph:'☁',color:'#e8e4ff',count:5,speed:10},
+ moons:{label:['달빛','月明かり'],glyph:'☾',color:'#fce6ac',count:7,speed:5},
+ mist:{label:['몽글 안개','霧'],color:'#e7d5ff',count:1,speed:10,surface:true},
+ shimmer:{label:['빛 스치기','光の帯'],color:'#ffffff',count:1,speed:6,surface:true},
+ aurora:{label:['오로라','オーロラ'],color:'#b6e8dd',count:1,speed:9,surface:true},
+ glow:{label:['테두리 숨쉬기','光る枠'],color:'#f6b2d6',count:1,speed:5,surface:true},
+ ripples:{label:['물결','波紋'],color:'#a6d5ef',count:5,speed:4}
+};
+function petiteAnimationOptions(raw){
+ const n=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
+ const effects=[...new Set((Array.isArray(raw?.effects)?raw.effects:[]).filter(k=>Object.hasOwn(petiteExtraEffects,k)))];
+ const colors=(Array.isArray(raw?.colors)?raw.colors:[]).filter(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)).slice(0,12);
+ return {enabled:raw?.enabled!==false,effects,colors,size:n(raw?.size,50,220,100),speed:n(raw?.speed,25,200,100),density:n(raw?.density,25,150,70),opacity:n(raw?.opacity,10,100,75)};
+}
+window.paintPetiteAnimations=(card,raw)=>{
+ if(!card)return;
+ const config=petiteAnimationOptions(raw),signature=JSON.stringify(config);
+ let root=card.querySelector(':scope > .petite-extra-effects');
+ if(!config.enabled||!config.effects.length){root?.remove();return}
+ if(root?.dataset.signature===signature)return;
+ root?.remove();root=node('span','');root.className='petite-extra-effects';root.dataset.signature=signature;root.setAttribute('aria-hidden','true');
+ root.style.setProperty('--petite-fx-opacity',String(config.opacity/100));
+ const particleTypes=config.effects.filter(k=>!petiteExtraEffects[k].surface);
+ const budget=72,perType=Math.max(1,Math.floor(budget/Math.max(1,particleTypes.length)));
+ config.effects.forEach((key,ordinal)=>{
+  const preset=petiteExtraEffects[key],layer=node('span','');layer.className='banner-particles petite-extra-effect';layer.dataset.effect=key;
+  const colors=config.colors.length?config.colors:[preset.color];
+  layer.style.setProperty('--effect-size',String(config.size/100));layer.style.setProperty('--effect-color',colors[0]);
+  layer.style.setProperty('--fx-duration',preset.speed*100/config.speed+'s');
+  const count=preset.surface?1:Math.min(perType,Math.max(1,Math.round(preset.count*config.density/100)));
+  for(let i=0;i<count;i++){
+   const item=node('i',preset.glyph||'');
+   item.style.setProperty('--particle-x',((i*61+8+ordinal*17)%100)+'%');
+   item.style.setProperty('--particle-y',((i*37+11+ordinal*23)%93)+'%');
+   item.style.setProperty('--particle-delay',-(i*.83+ordinal*.43)+'s');
+   item.style.setProperty('--particle-speed',((preset.speed+i%5*(key==='rain'?.13:.64))*100/config.speed)+'s');
+   item.style.setProperty('--particle-scale',String(.65+i%4*.19));
+   item.style.setProperty('--effect-color',colors[(i+ordinal)%colors.length]);layer.append(item);
+  }
+  root.append(layer);
+ });
+ card.append(root);
+};
+window.petiteAnimationPanel=(raw,change,ja=false)=>{
+ const tr=(ko,jp)=>ja?jp:ko;
+ let cfg=petiteAnimationOptions(raw);
+ const panel=node('div','');panel.className='widget-settings-page petite-animation-settings';
+ function update(patch){cfg=petiteAnimationOptions({...cfg,...patch});change(cfg)}
+ function button(label,fn){const b=node('button',label);b.type='button';b.onclick=fn;return b}
+ const enabled=node('label',tr('애니메이션 켜기','アニメーションを有効にする')),toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=cfg.enabled;toggle.onchange=()=>update({enabled:toggle.checked});enabled.prepend(toggle);panel.append(enabled);
+ const list=node('div','');list.className='petite-fx-choices';
+ function choices(){list.replaceChildren();Object.entries(petiteExtraEffects).forEach(([key,preset])=>{
+   const b=button(tr(...preset.label),()=>{update({effects:cfg.effects.includes(key)?cfg.effects.filter(k=>k!==key):[...cfg.effects,key]});choices()});
+   b.setAttribute('aria-pressed',String(cfg.effects.includes(key)));list.append(b);
+ })}
+ choices();panel.append(node('small',tr('원하는 효과를 여러 개 동시에 선택할 수 있어.','複数の効果を同時に選べます。')),list);
+ const actions=node('div','');actions.className='widget-calendar-photo-actions';
+ actions.append(button(tr('모두 끄기','すべて解除'),()=>{update({effects:[]});choices()}),button(tr('랜덤 조합','ランダム'),()=>{
+  const keys=Object.keys(petiteExtraEffects).sort(()=>Math.random()-.5);update({effects:keys.slice(0,3),enabled:true});toggle.checked=true;choices();
+ }));panel.append(actions);
+ const colors=node('div','');colors.className='banner-effect-swatches';
+ function renderColors(){
+  colors.replaceChildren();
+  cfg.colors.forEach((color,i)=>{const wrap=node('span',''),picker=document.createElement('input');picker.type='color';picker.value=color;picker.oninput=()=>update({colors:cfg.colors.map((c,j)=>j===i?picker.value:c)});wrap.append(picker,button('×',()=>{update({colors:cfg.colors.filter((_,j)=>j!==i)});renderColors()}));colors.append(wrap)});
+ }
+ renderColors();const colorActions=node('div','');colorActions.className='widget-calendar-photo-actions';
+ colorActions.append(button(tr('＋ 효과 색 추가','＋ 色を追加'),()=>{update({colors:[...cfg.colors,'#f5b5d7']});renderColors()}),button(tr('색 랜덤','ランダム配色'),()=>{update({colors:Array.from({length:Math.max(3,cfg.colors.length)},()=> '#'+Math.floor(Math.random()*16777216).toString(16).padStart(6,'0'))});renderColors()}),button(tr('기본 색','標準色'),()=>{update({colors:[]});renderColors()}));
+ panel.append(node('span',tr('효과 색상 (비워두면 효과별 기본 색)','効果の色（未設定は標準色）')),colors,colorActions);
+ for(const [key,label,min,max,step] of [['size',tr('크기','サイズ'),50,220,5],['speed',tr('속도','速度'),25,200,5],['density',tr('개수','密度'),25,150,5],['opacity',tr('투명도','透明度'),10,100,5]]){
+  const row=node('label',label),input=document.createElement('input'),value=node('output',cfg[key]+'%');Object.assign(input,{type:'range',min,max,step,value:cfg[key]});
+  input.oninput=()=>{value.textContent=input.value+'%';update({[key]:Number(input.value)})};row.append(input,value);panel.append(row);
+ }
+ return panel;
+};
 function bannerEffectOptions(slide){
  const key=slide?.effect;
  const effect=typeof key==='string'&&Object.hasOwn(bannerEffects,key)?key:'none';
@@ -1180,6 +1262,7 @@ function playBannerSlides(banner,decor){
 }
 function paintPetiteBanner(banner,decor,scope,loadImage=true){
  if(loadImage)playBannerSlides(banner,decor);
+ window.paintPetiteAnimations(banner,decor.bannerAnimation);
  banner.style.setProperty('--banner-media-position',decor.bannerPosition||'center');
  banner.dataset.bannerShape=['round','square','postcard'].includes(decor.bannerShape)?decor.bannerShape:'round';
  banner.dataset.bannerCaption=['center','left','right'].includes(decor.bannerCaption)?decor.bannerCaption:'center';
@@ -1213,7 +1296,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
  const body=node('div',''),tabs=node('div',''),actions=node('div','');
  tabs.className='widget-settings-tabs';actions.className='widget-calendar-photo-actions';
  const status=node('p','');status.setAttribute('role','status');
- const panes={photo:node('div',''),design:node('div',''),text:node('div','')};
+ const panes={photo:node('div',''),design:node('div',''),text:node('div',''),animation:node('div','')};
  const controls={};
  
  let closed=false,committed=false,busy=false,cropping=false;
@@ -1240,10 +1323,11 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
  function select(key){
   for(const id of Object.keys(panes)){panes[id].hidden=id!==key;controls[id].setAttribute('aria-pressed',String(id===key))}
  }
- for(const [id,label] of [['photo',t('사진','写真')],['design',t('꾸미기','装飾')],['text',t('문구','文字')]]){
+ for(const [id,label] of [['photo',t('사진','写真')],['design',t('꾸미기','装飾')],['text',t('문구','文字')],['animation',t('애니메이션','アニメーション')]]){
   panes[id].className='widget-settings-page';
   controls[id]=action(label,()=>select(id));tabs.append(controls[id]);
  }
+ panes.animation.append(window.petiteAnimationPanel(draft.bannerAnimation,config=>{draft.bannerAnimation=config;window.paintPetiteAnimations(banner,config)},ja));
  const slideChoices=document.createElement('select');
  slideChoices.setAttribute('aria-label',t('꾸밀 사진','編集する写真'));
  const slideActions=node('div','');slideActions.className='widget-calendar-photo-actions';
@@ -1409,6 +1493,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
   for(const name of ['bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor','bannerAuto','bannerInterval']){
    if(draft[name]!==initial[name])patch[name]=draft[name];
   }
+  if(draft.bannerAnimation!==initial.bannerAnimation)patch.bannerAnimation=draft.bannerAnimation;
   busy=true;save.disabled=true;body.inert=true;status.textContent=t('저장 중…','保存中…');
   try{
    const queued=slides.map(slide=>({...slide,source:slide}));
@@ -3056,9 +3141,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=47">
+<link rel="stylesheet" href="./home-widgets.css?v=48">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=54"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=55"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;

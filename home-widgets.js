@@ -780,7 +780,7 @@
 
     function play(element, effect) {
       if (effect === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const frames = effect === 'float'
+      const frames = effect==='pop'?[{opacity:.3,transform:'scale(.92)'},{opacity:1,transform:'scale(1.025)',offset:.7},{opacity:1,transform:'scale(1)'}]:effect==='slide'?[{opacity:0,transform:'translateX(10px)'},{opacity:1,transform:'translateX(0)'}]:effect==='blur'?[{opacity:.3,filter:'blur(4px)'},{opacity:1,filter:'blur(0px)'}]:effect === 'float'
         ? [{ opacity: 0.55, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }]
         : [{ opacity: 0.45 }, { opacity: 1 }];
       element.animate?.(frames, { duration: 260, easing: 'ease-out' });
@@ -804,7 +804,7 @@
       const a=state.appearances[id]||{},p=getComputedStyle(card);
       const width=Math.max(1,card.clientWidth-(parseFloat(p.paddingLeft)||0)-(parseFloat(p.paddingRight)||0));
       const fixed=!!size(id).height;
-      const height=fixed?Math.max(1,card.clientHeight-(parseFloat(p.paddingTop)||0)-(parseFloat(p.paddingBottom)||0)-[...card.children].filter(x=>x!==body&&!x.hidden).reduce((n,x)=>{const q=getComputedStyle(x);return n+x.offsetHeight+(parseFloat(q.marginTop)||0)+(parseFloat(q.marginBottom)||0)},0)-8):Infinity;
+      const height=fixed?Math.max(1,card.clientHeight-(parseFloat(p.paddingTop)||0)-(parseFloat(p.paddingBottom)||0)-[...card.children].filter(x=>x!==body&&!x.hidden&&!x.classList.contains('petite-extra-effects')).reduce((n,x)=>{const q=getComputedStyle(x);return n+x.offsetHeight+(parseFloat(q.marginTop)||0)+(parseFloat(q.marginBottom)||0)},0)-8):Infinity;
       let target=cap(Math.min(width*.065,fixed?height*.75:Infinity)*(Number(a.textScale)||100)/100,8,64);
       body.style.fontSize=target+'px';
       if(a.autoText!==false&&fixed&&body.scrollHeight>height){
@@ -816,7 +816,7 @@
     }
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
-      if (card === sections[id]) card.dataset.idleMotion = state.motion[id] || 'off';
+      if (card === sections[id]) {card.dataset.idleMotion=state.motion[id]||'off';window.paintPetiteAnimations?.(card,appearance.animation);}
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
       card.dataset.widgetPattern=appearance.pattern||'none';
@@ -1529,7 +1529,7 @@
       settings.replaceChildren();
       if (!selected) return;
       const id = selected;
-      const effects = [['fade', t('페이드', 'フェード')], ['float', t('살짝 떠오르기', '浮かび上がる')], ['none', t('없음', 'なし')]];
+      const effects = [['fade', t('페이드', 'フェード')], ['float', t('살짝 떠오르기', '浮かび上がる')],['pop',t('톡 등장','ポップ')],['slide',t('옆에서 등장','スライド')],['blur',t('선명해지기','ぼかし解除')],['none',t('없음','なし')]];
       const card = sections[id];
       function sizeInput(label, field, min, max, step) {
         const control = el('label', label);
@@ -1602,6 +1602,7 @@
         ['order', t('내부 배치','内部配置'),calendarOrderSettings(id)]
       );
       pages.push(['photo',t('사진·움짤','写真・GIF'),calendarPhotoSettings(id)]);
+      if(window.petiteAnimationPanel)pages.push(['animation',t('애니메이션','アニメーション'),window.petiteAnimationPanel(appearance.animation,config=>{changeAppearance(id,{animation:config});window.paintPetiteAnimations(card,config);save()},ja)]);
       const textPage=el('div','','widget-settings-page');
       const titleConfig=state.widgetTitles[id]||{};
       const titleField=el('label',t('위젯 제목','ウィジェットのタイトル')),titleInput=el('input');
