@@ -113,3 +113,10 @@ body #app .widget-settings-fields input[type=color]{height:28px;padding:2px}
  .widget-frame.can-edit .archive-home-widget{transition:transform 230ms cubic-bezier(.18,.8,.24,1)}
  .widget-frame.widget-pressing .archive-home-widget{transform:scale(.978)}
 }
+
+.widget-drag-portal{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
+.widget-drag-portal .widget-flying{box-sizing:border-box;max-width:none;min-width:0}
+.widget-frame:has(.widget-calendar-content){min-width:min(100%,150px)}
+.archive-home-widget:has(.widget-calendar-content){overflow:clip;padding:clamp(5px,1.4vw,12px)}
+.widget-calendar-viewport{position:relative;min-width:0}
+.widget-calendar-content{transform-origin:top left;display:flow-root}

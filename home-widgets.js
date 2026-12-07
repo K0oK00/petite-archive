@@ -290,11 +290,53 @@
       return element.animate(frames, { duration, fill });
     }
     const nudgeSpring = { duration: 430, stiffness: 290, damping: 27 };
-    const liftSpring = { duration: 390, stiffness: 330, damping: 27, fill: 'both' };
     const dropSpring = { duration: 460, stiffness: 280, damping: 27, fill: 'both' };
     const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)';
-    const scale = value => 'scale(' + value + ')';
     const mix = (from, to, progress) => from + (to - from) * progress;
+
+    const calendarViewport = calendar.querySelector('.widget-calendar-viewport');
+    const calendarContent = calendar.querySelector('.widget-calendar-content');
+    function fitCalendar() {
+      if (!calendarViewport?.isConnected || !calendarViewport.clientWidth) return;
+      const width = calendarViewport.clientWidth;
+      const designWidth = Math.max(width, 228);
+      calendarContent.style.width = designWidth + 'px';
+      const naturalHeight = calendarContent.offsetHeight;
+      if (!naturalHeight) return;
+      const padding = getComputedStyle(calendar);
+      const height = size('calendar').height
+        ? Math.max(1, calendar.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom))
+        : Infinity;
+      const factor = Math.min(1, width / designWidth, height / naturalHeight);
+      calendarContent.style.transform = factor < 1 ? 'scale(' + factor + ')' : '';
+      calendarViewport.style.height = Math.ceil(naturalHeight * factor) + 'px';
+    }
+
+    // Prefer a free spot in the direction of travel, then the closest available spot.
+    function findFreeSpot(x, y, w, h, maxX, boxes, direction) {
+      const gap = 8;
+      const clear = (left, top) => boxes.every(box =>
+        left >= box.x + box.w + gap || left + w + gap <= box.x ||
+        top >= box.y + box.h + gap || top + h + gap <= box.y);
+      if (clear(x, y)) return [x, y];
+      const columns = [...new Set([x, 0, maxX, ...boxes.flatMap(box => [box.x - w - gap, box.x + box.w + gap])])]
+        .filter(column => column >= 0 && column <= maxX);
+      const rows = [...new Set([y, 0, ...boxes.flatMap(box => [box.y - h - gap, box.y + box.h + gap])])]
+        .filter(row => row >= 0);
+      const candidates = [];
+      for (const row of rows) {
+        for (const column of columns) {
+          if (!clear(column, row)) continue;
+          const dx = column - x, dy = row - y;
+          const distance = Math.hypot(dx, dy);
+          const alignment = direction ? (dx * direction.x + dy * direction.y) / distance : 0;
+          const penalty = direction ? (alignment > .2 ? 0 : 100000) + distance * (1 - alignment) : Math.abs(dy) * .5;
+          candidates.push({ column, row, score: distance + penalty });
+        }
+      }
+      candidates.sort((a, b) => a.score - b.score);
+      return [candidates[0].column, candidates[0].row];
+    }
 
     let preview = null;
     const shifts = new WeakMap();
@@ -318,6 +360,7 @@
 
     function arrange() {
       if (!deck.isConnected) return;
+      fitCalendar();
       const positions = preview?.positions || state.placements[layoutKey()];
       const cards = frames();
       const wasFree = deck.classList.contains('widget-free-layout');
@@ -335,9 +378,9 @@
         const first = cards.findIndex(card => card.dataset.widgetId === preview.id);
         if (first > 0) cards.unshift(...cards.splice(first, 1));
       }
-      const gap = 8;
       const placed = [];
       const result = {};
+      const updates = [];
       let bottom = 0;
       for (const frame of cards) {
         const id = frame.dataset.widgetId;
@@ -346,26 +389,13 @@
         const maxX = Math.max(0, width - w);
         const wantedX = cap(Math.round((desired?.x || 0) * width), 0, maxX);
         const wantedY = Math.max(0, desired?.y ?? bottom);
-        const yOptions = [...new Set([wantedY, ...placed.map(box => box.y + box.h + gap).filter(y => y > wantedY)])]
-          .sort((a, b) => a - b);
-        let x = wantedX, y = wantedY;
-        for (const row of yOptions) {
-          const nearby = placed.filter(box => row < box.y + box.h + gap && row + h + gap > box.y);
-          const columns = [wantedX, ...nearby.flatMap(box => [box.x - w - gap, box.x + box.w + gap])]
-            .filter(column => column >= 0 && column <= maxX)
-            .sort((a, b) => Math.abs(a - wantedX) - Math.abs(b - wantedX));
-          const free = columns.find(column => nearby.every(box =>
-            column >= box.x + box.w + gap || column + w + gap <= box.x));
-          if (free === undefined) continue;
-          x = free;
-          y = row;
-          break;
-        }
+        const [x, y] = findFreeSpot(wantedX, wantedY, w, h, maxX, placed, preview?.direction);
         placed.push({ x, y, w, h });
         result[id] = { x: x / Math.max(1, width), y };
-        setWidgetPosition(frame, x, y, origins?.get(frame));
+        updates.push({ frame, x, y });
         bottom = Math.max(bottom, y + h);
       }
+      for (const { frame, x, y } of updates) setWidgetPosition(frame, x, y, origins?.get(frame));
       deck.style.setProperty('--widget-deck-height', Math.ceil(Math.max(bottom, preview?.minHeight || 0)) + 'px');
       return result;
     }
@@ -378,7 +408,7 @@
       const clearLanding = () => {
         if (!landing) return;
         landing.motion?.cancel();
-        landing.ghost.remove();
+        landing.portal.remove();
         frame.classList.remove('widget-lifted');
         landing = null;
       };
@@ -387,7 +417,7 @@
         const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
         const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(active.minHeight + 180));
         preview = {
-          id, minHeight: active.minHeight,
+          id, minHeight: active.minHeight, direction: active.direction,
           positions: { ...active.positions, [id]: { x: x / Math.max(1, area.width), y } }
         };
         return arrange();
@@ -407,26 +437,17 @@
           save();
         }
         arrange();
-        landing = { ghost: active.ghost };
+        landing = { portal: active.portal };
         const ghost = active.ghost;
         if (matchMedia('(prefers-reduced-motion: reduce)').matches || !ghost.animate) {
           clearLanding();
           return;
         }
         const destination = frame.getBoundingClientRect();
-        const ghostCard = ghost.querySelector('.archive-home-widget');
         const fromX = active.drawnX || 0, fromY = active.drawnY || 0;
         const toX = destination.left - active.left, toY = destination.top - active.top;
-        const liftTime = Number(active.lift?.currentTime) || 0;
-        const liftProgress = liftTime >= liftSpring.duration ? 1 :
-          springResponse(liftTime / 1000, liftSpring.stiffness, liftSpring.damping);
-        const fromScale = active.lift ? mix(.978, 1.035, liftProgress) : 1;
-        active.lift?.cancel();
-        if (ghostCard?.animate) {
-          springMotion(ghostCard, progress => scale(mix(fromScale, 1, progress)), dropSpring);
-        }
         landing.motion = springMotion(ghost, progress =>
-          translate(mix(fromX, toX, progress), mix(fromY, toY, progress)), dropSpring);
+          translate(mix(fromX, toX, Math.min(1, progress)), mix(fromY, toY, Math.min(1, progress))), dropSpring);
         landing.motion.onfinish = clearLanding;
       };
       const start = event => {
@@ -464,19 +485,21 @@
           Object.assign(ghost.style, {
             left: origin.left + 'px', top: origin.top + 'px', width: origin.width + 'px'
           });
-          wrap.append(ghost);
+          const portal = el('div', '', 'widget-drag-portal');
+          const appearance = getComputedStyle(card);
+          for (const property of ['--ui-font', '--ui-ink', '--ui-surface', '--ui-accent', '--ui-muted', '--ui-soft', '--petite-border']) {
+            portal.style.setProperty(property, appearance.getPropertyValue(property));
+          }
+          portal.append(ghost);
+          document.body.append(portal);
+          // Align the fixed layer to the real viewport box even when the app has a transform.
+          const layerBox = ghost.getBoundingClientRect();
+          ghost.style.left = (origin.left + origin.left - layerBox.left) + 'px';
+          ghost.style.top = (origin.top + origin.top - layerBox.top) + 'px';
+          active.portal = portal;
           active.ghost = ghost;
           frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
-          const ghostCard = ghost.querySelector('.archive-home-widget');
-          if (ghostCard) {
-            const bounds = card.getBoundingClientRect();
-            ghostCard.style.transformOrigin =
-              (active.x - bounds.left) + 'px ' + (active.y - bounds.top) + 'px';
-          }
-          if (ghostCard?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            active.lift = springMotion(ghostCard, progress => scale(mix(.978, 1.035, progress)), liftSpring);
-          }
         }, 420);
       };
       frame.addEventListener('pointerdown', event => {
@@ -502,6 +525,13 @@
         if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
         const active = gesture;
         active.moved = true;
+        const last = active.directionPoint || { x: 0, y: 0 };
+        const vx = dx - last.x, vy = dy - last.y;
+        const distance = Math.hypot(vx, vy);
+        if (distance >= 9) {
+          active.direction = { x: vx / distance, y: vy / distance };
+          active.directionPoint = { x: dx, y: dy };
+        }
         active.drawnX = dx;
         active.drawnY = dy;
         active.ghost.style.transform = translate(dx, dy);
@@ -551,7 +581,7 @@
         clearTimeout(gesture.timer);
         clearTimeout(gesture.previewTimer);
         if (gesture.ghost) preview = null;
-        gesture.ghost?.remove();
+        gesture.portal?.remove();
         gesture = null;
       };
     }
@@ -671,6 +701,7 @@
     let cleanGestures = [];
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(arrange) : null;
     observer?.observe(deck);
+    if (calendarContent) observer?.observe(calendarContent);
     function draw() {
       cleanGestures.forEach(clean => clean());
       cleanGestures = [];

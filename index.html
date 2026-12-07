@@ -840,8 +840,11 @@ function renderArchiveHomeWidgets(rows){
   return button;
  }
  const calendarTitle=node('h3',ja?'カレンダー':'달력');
+ const calendarViewport=node('div','');calendarViewport.className='widget-calendar-viewport';
+ const calendarContent=node('div','');calendarContent.className='widget-calendar-content';
+ calendarViewport.append(calendarContent);calendar.append(calendarViewport);
  function drawCalendar(focus){
-  calendar.replaceChildren();
+  calendarContent.replaceChildren();
   const head=node('div','');head.className='archive-widget-heading';
   const monthLabel=node('span',new Intl.DateTimeFormat(language,{year:'numeric',month:'long'}).format(month));
   monthLabel.setAttribute('aria-live','polite');
@@ -883,7 +886,7 @@ function renderArchiveHomeWidgets(rows){
    if(!events.length)detail.append(node('p',ja?'今月の記念日はありません。':'이번 달 기념일이 없어.'));
   }
   showEvents(monthEvents);
-  calendar.append(head,grid,detail);
+  calendarContent.append(head,grid,detail);
   if(focus)(focus<0?previous:next).focus();
  }
  drawCalendar();
@@ -2219,7 +2222,7 @@ html.archive-ipad body #app:not(.sidebar-mini)>.petite-sitebar .petite-settings-
 }
 .archive-widget-heading{flex-wrap:wrap;margin-bottom:6px}
 .archive-month-controls span{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-body #app .archive-home-widget button{
+body :is(#app,.widget-drag-portal) .archive-home-widget button{
  min-height:30px;
  padding:3px 6px;
  margin:0;
@@ -2229,7 +2232,7 @@ body #app .archive-home-widget button{
  color:inherit!important;
  font:500 12px/1.25 var(--ui-font);
 }
-body #app .archive-home-widget button:is(:hover,:active,:focus-visible,[aria-pressed="true"]){
+body :is(#app,.widget-drag-portal) .archive-home-widget button:is(:hover,:active,:focus-visible,[aria-pressed="true"]){
  background:var(--ui-soft)!important;
  border-color:var(--petite-border)!important;
 }
@@ -2242,13 +2245,13 @@ body #app .archive-home-widget button:is(:hover,:active,:focus-visible,[aria-pre
 }
 .archive-weekday{font-size:10px;color:var(--ui-muted);padding:4px 0}
 .archive-calendar-day{box-sizing:border-box;display:grid;place-items:center;min-height:30px;font-size:12px}
-body #app .archive-calendar-day.is-today{
+body :is(#app,.widget-drag-portal) .archive-calendar-day.is-today{
  border-radius:6px;
  background:var(--ui-soft)!important;
  color:var(--ui-accent)!important;
  font-weight:700;
 }
-body #app .archive-calendar-day.has-anniversary{
+body :is(#app,.widget-drag-portal) .archive-calendar-day.has-anniversary{
  text-decoration:underline;
  text-decoration-color:var(--ui-accent);
  text-underline-offset:3px;
@@ -2264,8 +2267,8 @@ body #app .archive-calendar-day.has-anniversary{
 }
 .archive-calendar-events>span{font-size:11px;color:var(--ui-muted)}
 .archive-calendar-events>p{grid-column:1/-1}
-body #app .archive-calendar-events button{text-align:left;overflow-wrap:anywhere}
-body #app .archive-home-widget.widget-recent>button{
+body :is(#app,.widget-drag-portal) .archive-calendar-events button{text-align:left;overflow-wrap:anywhere}
+body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
  display:flex;
  justify-content:space-between;
  gap:8px;
@@ -2276,8 +2279,8 @@ body #app .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=10">
-<script src="./home-widgets.js?v=10"></script>
+<link rel="stylesheet" href="./home-widgets.css?v=11">
+<script src="./home-widgets.js?v=11"></script>
 <style id="archive-navigation-icons">
 body #app>.petite-sitebar :is(button,.petite-settings-icon)[style*="--archive-menu-icon"]::before{
  content:''!important;
