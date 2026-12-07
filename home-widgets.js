@@ -165,7 +165,7 @@
     return activeBannerWindow;
   };
 
-  window.mountPetiteWidgets = (wrap, { calendar, recent, rows, account, scope, ja, pairButton, pairPage = false }) => {
+  window.mountPetiteWidgets = (wrap, { calendar, recent, makeCalendar, makeRecent, addPhoto, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {
       const item = document.createElement(tag);
@@ -189,12 +189,15 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '' };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {} };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
     }
-    state.order = [...new Set([...state.order.filter(id => ids.includes(id)), ...ids])];
+    const typeOf = id => state.instances[id] || id;
+    state.instances = Object.fromEntries(Object.entries(state.instances || {}).filter(([id,type])=>id.startsWith(type+':')&&ids.includes(type)));
+    state.order = [...new Set([...state.order.filter(id => ids.includes(typeOf(id))), ...ids, ...Object.keys(state.instances)])];
+    state.visible = state.visible.filter(id=>state.order.includes(id));
     const status = el('p', '', 'widget-status');
     status.setAttribute('role', 'status');
     function save() {
@@ -206,6 +209,7 @@
       }
     }
 
+    function createSections() {
     const memo = el('section', '', 'archive-home-widget');
     const memoText = el('p', '', 'widget-memo-text');
     memo.append(el('h3', titles.memo), memoText);
@@ -250,7 +254,16 @@
     pick.disabled = !rows.length;
     random.append(el('h3', titles.random), pick, drawResult);
     if (!rows.length) random.append(el('p', t('아직 등록된 페어가 없어.', 'まだペアがありません。')));
-    const sections = { calendar, recent, memo, favorites, anniversary, random };
+    return { memo, favorites, anniversary, random };
+    }
+    const sections = { calendar, recent, ...createSections() };
+    function createInstance(id,type){
+      const card=type==='calendar'?makeCalendar():type==='recent'?makeRecent():createSections()[type];
+      sections[id]=card;
+      titles[id]=titles[type];
+      return card;
+    }
+    for(const [id,type] of Object.entries(state.instances))createInstance(id,type);
     const deck = el('div', '', 'widget-deck');
     const toolbar = el('div', '', 'widget-toolbar');
     const tools = el('div', '', 'widget-tools');
@@ -502,8 +515,8 @@
         const colors = paletteAppearance(index, i % 2);
         changeAppearance(widget, {
           ...(scope !== 'dates' && colors.card),
-          ...(widget === 'calendar' && scope !== 'card' && colors.dates),
-          ...(randomDesign && { design: pick(designs), ...(widget === 'calendar' && { mark: pick(marks) }) })
+          ...(typeOf(widget) === 'calendar' && scope !== 'card' && colors.dates),
+          ...(randomDesign && { design: pick(designs), ...(typeOf(widget) === 'calendar' && { mark: pick(marks) }) })
         });
         applyAppearance(widget, sections[widget]);
         play(sections[widget], 'fade');
@@ -673,7 +686,30 @@
         save();
         draw();
       });
-      tools.append(toggles, placement, paletteBar, reset);
+      const addGroup=el('div','','widget-calendar-photo-actions');
+      const typeSelect=el('select');
+      typeSelect.setAttribute('aria-label',t('추가할 위젯','追加するウィジェット'));
+      for(const type of [...ids,'photo']){
+        const option=el('option',type==='photo'?t('사진·움짤','写真・GIF'):titles[type]);
+        option.value=type;typeSelect.append(option);
+      }
+      const add=button(t('＋ 위젯 추가','＋ ウィジェット追加'),async()=>{
+        const type=typeSelect.value;
+        if(type==='photo'){
+          add.disabled=true;
+          try{await addPhoto?.()}catch(error){status.textContent=error.message}
+          finally{add.disabled=false}
+          return;
+        }
+        const id=type+':'+crypto.randomUUID();
+        state.instances[id]=type;
+        createInstance(id,type);
+        state.order.push(id);state.visible.push(id);
+        if(type==='calendar'){const data=initCalendarPhoto(id);if(data.content)observer?.observe(data.content)}
+        save();draw();showSettings(id);
+      });
+      addGroup.append(typeSelect,add);
+      tools.append(addGroup,toggles, placement, paletteBar, reset);
       toolbar.append(edit, status);
     }
     wrap.replaceChildren(toolbar, tools, settings, deck);
@@ -696,7 +732,7 @@
       if (card === sections[id]) card.dataset.idleMotion = state.motion[id] || 'off';
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
-      if (id === 'calendar') {
+      if (typeOf(id) === 'calendar') {
         card.dataset.calendarShape = appearance.calendarShape || 'classic';
         card.dataset.calendarFont = appearance.calendarFont || 'default';
         card.dataset.calendarTheme = appearance.calendarTheme || 'none';
@@ -720,7 +756,7 @@
       card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
       applyAppearance(id, card);
       arrange();
-      memoText.textContent = state.memo || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
+      if(typeOf(id)==='memo')card.querySelector('.widget-memo-text').textContent = (id==='memo'?state.memo:state.memos[id]) || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
 
     function move(id, target) {
@@ -772,28 +808,28 @@
     const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)';
     const mix = (from, to, progress) => from + (to - from) * progress;
 
-    const calendarViewport = calendar.querySelector('.widget-calendar-viewport');
-    const calendarContent = calendar.querySelector('.widget-calendar-content');
-    const calendarPhoto = calendar.querySelector('.widget-calendar-photo');
-    const photoKey = key + ':calendar-photo';
-    let photoSource = '';
-    let photoRevision = 0;
-    try {
-      if (account) photoSource = localStorage.getItem(photoKey) || '';
-    } catch {}
-    function showCalendarPhoto() {
-      if (!calendarPhoto) return;
-      const options = state.calendarPhotoOptions;
-      calendarPhoto.hidden = !photoSource || options.visible === false;
-      calendarPhoto.dataset.inset = String(!!options.inset);
-      calendarPhoto.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
-      if (photoSource) calendarPhoto.src = photoSource;
-      else calendarPhoto.removeAttribute('src');
-      fitCalendar();
+    const calendarPhotoStates=new Map();
+    function initCalendarPhoto(id){
+      const card=sections[id];
+      const photoKey=key+':calendar-photo'+(id==='calendar'?'':':'+id);
+      let source='';try{if(account)source=localStorage.getItem(photoKey)||''}catch{}
+      const data={card,photoKey,source,revision:0,viewport:card.querySelector('.widget-calendar-viewport'),content:card.querySelector('.widget-calendar-content'),photo:card.querySelector('.widget-calendar-photo'),options:id==='calendar'?state.calendarPhotoOptions:(state.calendarPhotos[id] ||= {})};
+      calendarPhotoStates.set(id,data);showCalendarPhoto(id);return data;
     }
-    showCalendarPhoto();
-
-    function calendarPhotoSettings() {
+    function showCalendarPhoto(id){
+      const data=calendarPhotoStates.get(id);
+      if(!data?.photo)return;
+      const {photo,source,options}=data;
+      photo.hidden=!source||options.visible===false;
+      photo.dataset.inset=String(!!options.inset);
+      photo.style.setProperty('--calendar-photo-scale',String((options.scale??75)/100));
+      if(source)photo.src=source;else photo.removeAttribute('src');
+      fitCalendar(id);
+    }
+    for(const id of state.order)if(typeOf(id)==='calendar')initCalendarPhoto(id);
+    function calendarPhotoSettings(id) {
+      const data=calendarPhotoStates.get(id)||initCalendarPhoto(id);
+      const {photoKey,content:calendarContent,options}=data;
       const panel = el('div', '', 'widget-settings-page');
       const input = el('input');
       input.type = 'file';
@@ -805,21 +841,21 @@
       message.setAttribute('role', 'status');
       const choose = button('', () => input.click());
       const remove = button(t('사진 빼기', '写真を外す'), () => {
-        ++photoRevision;
+        ++data.revision;
         writePhoto('');
       });
       function refresh() {
-        choose.textContent = photoSource ? t('사진 바꾸기', '写真を変更') : t('사진 고르기', '写真を選ぶ');
-        preview.hidden = remove.hidden = !photoSource;
-        if (photoSource) preview.src = photoSource;
+        choose.textContent = data.source ? t('사진 바꾸기', '写真を変更') : t('사진 고르기', '写真を選ぶ');
+        preview.hidden = remove.hidden = !data.source;
+        if (data.source) preview.src = data.source;
         else preview.removeAttribute('src');
       }
       function writePhoto(source) {
         try {
           if (source) localStorage.setItem(photoKey, source);
           else localStorage.removeItem(photoKey);
-          photoSource = source;
-          showCalendarPhoto();
+          data.source = source;
+          showCalendarPhoto(id);
           refresh();
           message.textContent = '';
         } catch {
@@ -830,14 +866,14 @@
         const file = input.files[0];
         input.value = '';
         if (!file) return;
-        const revision = ++photoRevision;
+        const revision = ++data.revision;
         message.textContent = t('사진 준비 중…', '写真を準備中…');
         try {
           const width = calendarContent.offsetWidth || 228;
           const height = Math.max(76, Math.min(innerWidth * 0.25, 158));
           const cropped = await window.cropArchivePhoto(file, { ratio: width / height, ja, local: true });
           if (!cropped) {
-            if (revision === photoRevision) message.textContent = '';
+            if (revision === data.revision) message.textContent = '';
             return;
           }
           const source = await new Promise((resolve, reject) => {
@@ -846,14 +882,13 @@
             reader.onerror = reject;
             reader.readAsDataURL(cropped);
           });
-          if (revision === photoRevision && deck.isConnected) writePhoto(source);
+          if (revision === data.revision && deck.isConnected) writePhoto(source);
         } catch {
-          if (revision === photoRevision) message.textContent = t('이 사진을 열 수 없어. 다른 사진을 골라 줘.', 'この写真を開けません。別の写真を選んでください。');
+          if (revision === data.revision) message.textContent = t('이 사진을 열 수 없어. 다른 사진을 골라 줘.', 'この写真を開けません。別の写真を選んでください。');
         }
       });
       const actions = el('div', '', 'widget-calendar-photo-actions');
       actions.append(choose, remove);
-      const options = state.calendarPhotoOptions;
       function toggle(label, checked, update) {
         const wrapper = el('label', label, 'widget-calendar-photo-toggle');
         const control = el('input');
@@ -872,7 +907,7 @@
         sizeLabel.hidden = !options.inset;
         preview.dataset.inset = String(!!options.inset);
         preview.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
-        showCalendarPhoto();
+        showCalendarPhoto(id);
         save();
       }
       scale.addEventListener('input', () => updateOptions({ scale: Number(scale.value) }));
@@ -888,20 +923,19 @@
       return panel;
     }
 
-    function fitCalendar() {
-      if (!calendarViewport?.isConnected || !calendarViewport.clientWidth) return;
-      const width = calendarViewport.clientWidth;
-      const designWidth = Math.max(width, 228);
-      calendarContent.style.width = designWidth + 'px';
-      const naturalHeight = calendarContent.offsetHeight;
-      if (!naturalHeight) return;
-      const padding = getComputedStyle(calendar);
-      const height = size('calendar').height
-        ? Math.max(1, calendar.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom))
-        : Infinity;
-      const factor = Math.min(1, width / designWidth, height / naturalHeight);
-      calendarContent.style.transform = factor < 1 ? 'scale(' + factor + ')' : '';
-      calendarViewport.style.height = Math.ceil(naturalHeight * factor) + 'px';
+    function fitCalendar(id){
+      const data=calendarPhotoStates.get(id);
+      if(!data)return;
+      const {viewport,content,card}=data;
+      if(!viewport?.isConnected||!viewport.clientWidth)return;
+      const width=viewport.clientWidth, designWidth=Math.max(width,228);
+      content.style.width=designWidth+'px';
+      const naturalHeight=content.offsetHeight;if(!naturalHeight)return;
+      const padding=getComputedStyle(card);
+      const height=size(id).height?Math.max(1,card.clientHeight-parseFloat(padding.paddingTop)-parseFloat(padding.paddingBottom)):Infinity;
+      const factor=Math.min(1,width/designWidth,height/naturalHeight);
+      content.style.transform=factor<1?'scale('+factor+')':'';
+      viewport.style.height=Math.ceil(naturalHeight*factor)+'px';
     }
 
     // Prefer a free spot in the direction of travel, then the closest available spot.
@@ -952,7 +986,7 @@
 
     function arrange() {
       if (!deck.isConnected) return;
-      fitCalendar();
+      for(const id of calendarPhotoStates.keys())fitCalendar(id);
       const positions = preview?.positions || state.placements[layoutKey()];
       const cards = frames();
       const wasFree = deck.classList.contains('widget-free-layout');
@@ -1272,18 +1306,18 @@
         ['colors', t('카드 색', 'カード色'), baseColors]
       ];
       const themesPage = el('div', '', 'widget-settings-page');
-      if (id === 'calendar') pages.push(
+      if (typeOf(id) === 'calendar') pages.push(
         ['dates', t('날짜 색', '日付色'), dateColors], ['themes', t('테마', 'テーマ'), themesPage],
-        ['photo', t('사진', '写真'), calendarPhotoSettings()]
+        ['photo', t('사진', '写真'), calendarPhotoSettings(id)]
       );
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
-      if (id === 'calendar') {
+      if (typeOf(id) === 'calendar') {
         const art = el('div', '', 'widget-calendar-illustration');
         art.setAttribute('aria-hidden', 'true');
         previewCard.append(art);
       }
       previewCard.append(el('h3', titles[id]));
-      if (id === 'calendar') {
+      if (typeOf(id) === 'calendar') {
         const dates = el('div', '', 'widget-preview-dates');
         const today = new Date().getDate();
         dates.append(el('span', String(today), 'widget-preview-today'),
@@ -1331,7 +1365,7 @@
         return group;
       }
       appearanceGroup.append(previewCard);
-      if (id === 'calendar') appearanceGroup.append(
+      if (typeOf(id) === 'calendar') appearanceGroup.append(
         styleChoices(t('달력 모양', 'カレンダーの形'), calendarShapes, appearance.calendarShape || 'classic', 'calendar',
           calendarShape => updateAppearance({ calendarShape }))
       );
@@ -1339,7 +1373,7 @@
         styleChoices(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain', 'card',
           design => updateAppearance({ design }))
       );
-      if (id === 'calendar') appearanceGroup.append(
+      if (typeOf(id) === 'calendar') appearanceGroup.append(
         styleChoices(t('날짜 표시 모양', '日付マークの形'), marks, appearance.mark || 'rounded', 'date',
           mark => updateAppearance({ mark })),
         styleChoices(t('달력 글씨체', 'カレンダーの文字'), calendarFonts, appearance.calendarFont || 'default', 'font',
@@ -1347,7 +1381,7 @@
       );
       const colors = el('div', '', 'widget-color-fields');
       const datePickers = el('div', '', 'widget-color-fields');
-      for (const key of ['background', 'text', 'accent', 'border', ...(id === 'calendar' ? calendarColors : [])]) {
+      for (const key of ['background', 'text', 'accent', 'border', ...(typeOf(id) === 'calendar' ? calendarColors : [])]) {
         const [caption, fallback] = colorFields[key];
         const label = el('label', caption, 'widget-color-chip');
         const picker = el('input');
@@ -1374,7 +1408,7 @@
       }
       baseColors.append(colors, randomColors('card'));
       dateColors.append(datePickers, randomColors('dates'));
-      if (id === 'calendar') {
+      if (typeOf(id) === 'calendar') {
         const list = el('div', '', 'widget-calendar-themes');
         for (const theme of calendarThemes) {
           const colors = paletteAppearance(theme.palette);
@@ -1436,13 +1470,25 @@
           settings.querySelector('.widget-layout-settings select').focus();
         })
       );
+      if(state.instances[id])sizeGroup.append(button(t('이 위젯 삭제','このウィジェットを削除'),()=>{
+        if(!confirm(t('이 위젯을 삭제할까요?','このウィジェットを削除しますか？')))return;
+        closeSettings();
+        observer?.unobserve(sections[id]);
+        if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
+        delete state.instances[id];
+        for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos'])delete state[field][id];
+        for(const positions of Object.values(state.placements))delete positions[id];
+        state.visible=state.visible.filter(x=>x!==id);state.order=state.order.filter(x=>x!==id);
+        delete sections[id];delete titles[id];calendarPhotoStates.delete(id);
+        save();draw();
+      }));
       pages.push(['layout', t('크기·효과', 'サイズ・効果'), sizeGroup]);
-      if (id === 'memo') {
+      if (typeOf(id) === 'memo') {
         const label = el('label', t('메모 내용', 'メモの内容'));
         const input = el('textarea');
         input.maxLength = 280;
-        input.value = state.memo;
-        input.oninput = () => { state.memo = input.value; styleCard(id, card); save(); };
+        input.value = (id==='memo'?state.memo:state.memos[id]) || '';
+        input.oninput = () => { if(id==='memo')state.memo=input.value;else state.memos[id]=input.value; styleCard(id, card); save(); };
         label.append(input);
         pages.push(['memo', t('메모', 'メモ'), label]);
       }
@@ -1564,7 +1610,7 @@
     let cleanGestures = [];
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(arrange) : null;
     observer?.observe(deck);
-    if (calendarContent) observer?.observe(calendarContent);
+    for(const data of calendarPhotoStates.values())if(data.content)observer?.observe(data.content);
     function draw() {
       cleanGestures.forEach(clean => clean());
       cleanGestures = [];
