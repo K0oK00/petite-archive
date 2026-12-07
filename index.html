@@ -892,6 +892,8 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
  const calendarTitle=node('h3',ja?'カレンダー':'달력');
  const calendarViewport=node('div','');calendarViewport.className='widget-calendar-viewport';
  const calendarContent=node('div','');calendarContent.className='widget-calendar-content';
+ const calendarArt=node('div','');calendarArt.className='widget-calendar-illustration';
+ calendarArt.setAttribute('aria-hidden','true');
  const calendarPhoto=node('img','');calendarPhoto.className='widget-calendar-photo';
  calendarPhoto.alt='';calendarPhoto.hidden=true;
  calendarViewport.append(calendarContent);calendar.append(calendarViewport);
@@ -938,7 +940,7 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
    if(!events.length)detail.append(node('p',ja?'今月の記念日はありません。':'이번 달 기념일이 없어.'));
   }
   showEvents(monthEvents);
-  calendarContent.append(calendarPhoto,head,grid,detail);
+  calendarContent.append(calendarArt,calendarPhoto,head,grid,detail);
   if(focus)(focus<0?previous:next).focus();
  }
  drawCalendar();
@@ -2375,9 +2377,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=33">
+<link rel="stylesheet" href="./home-widgets.css?v=34">
 <script src="./photo-crop.js?v=2"></script>
-<script src="./home-widgets.js?v=33"></script>
+<script src="./home-widgets.js?v=34"></script>
 <script>
 (()=>{
  let backdropPress;

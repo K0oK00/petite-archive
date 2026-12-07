@@ -311,7 +311,13 @@
       [t('소다', 'ソーダ'), ['#eff8ff', '#d9eff8', '#bbdce8', '#286178', '#163b4c']],
       [t('체리', 'チェリー'), ['#fff3ef', '#fbe2da', '#facac0', '#9e353c', '#4f2530']],
       [t('레몬', 'レモン'), ['#fffae9', '#f6edc7', '#e4d898', '#6b5c20', '#413b24']],
-      [t('라벤더', 'ラベンダー'), ['#f8f2ff', '#ede1f7', '#dfcdee', '#74518c', '#402f52']]
+      [t('라벤더', 'ラベンダー'), ['#f8f2ff', '#ede1f7', '#dfcdee', '#74518c', '#402f52']],
+      [t('봄날', '春の日'), ['#fff4f6', '#f8e7ec', '#f0cad4', '#a44765', '#512c3e']],
+      [t('여름 햇살', '夏の日差し'), ['#f5f9e6', '#eaf4e4', '#d7e6b9', '#446b4d', '#293f32']],
+      [t('가을 산책', '秋の散歩'), ['#fff3e6', '#fbe5d6', '#efd0b6', '#934d38', '#50342e']],
+      [t('겨울 첫눈', '冬の初雪'), ['#f2f7ff', '#e4edfa', '#cddbf0', '#53658d', '#2d3b57']],
+      [t('바닷가', '海辺'), ['#edf8fa', '#dff2f3', '#c1dfe7', '#266680', '#214353']],
+      [t('숲속', '森の中'), ['#f2f5e8', '#e8efdd', '#cfdec2', '#486c50', '#2c4b3a']]
     ];
     const designs = [
       ['plain', t('기본', '標準')], ['paper', t('종이', 'ペーパー')],
@@ -332,6 +338,12 @@
       ['gaegu', t('손글씨', '手書き')], ['mono', t('고정폭', '等幅')]
     ];
     const calendarThemes = [
+      { key: 'spring', name: t('봄 · 벚꽃 바람', '春 · 桜吹雪'), palette: 8, design: 'paper', mark: 'pill', font: 'gaegu', shape: 'postcard', illustrated: true },
+      { key: 'summer', name: t('여름 · 햇살 들판', '夏 · 日差しの野原'), palette: 9, design: 'plain', mark: 'rounded', font: 'dodum', shape: 'classic', illustrated: true },
+      { key: 'autumn', name: t('가을 · 낙엽길', '秋 · 落ち葉の道'), palette: 10, design: 'paper', mark: 'outline', font: 'dodum', shape: 'notebook', illustrated: true },
+      { key: 'winter', name: t('겨울 · 첫눈', '冬 · 初雪'), palette: 11, design: 'paper', mark: 'pill', font: 'default', shape: 'wall', illustrated: true },
+      { key: 'ocean', name: t('바다 · 파도 엽서', '海 · 波の絵はがき'), palette: 12, design: 'plain', mark: 'pill', font: 'dodum', shape: 'postcard', illustrated: true },
+      { key: 'forest', name: t('숲 · 초록 산책', '森 · 緑の散歩'), palette: 13, design: 'paper', mark: 'outline', font: 'dodum', shape: 'classic', illustrated: true },
       { key: 'label', name: t('꽃 스티커', '花のシール'), palette: 0, design: 'paper', mark: 'pill', font: 'gaegu' },
       { key: 'ledger', name: t('정원 모눈', '庭の方眼紙'), palette: 1, design: 'grid', mark: 'square', font: 'mono' },
       { key: 'night', name: t('새벽 수첩', '夜明けの手帳'), palette: 2, design: 'ticket', mark: 'outline', font: 'dodum' },
@@ -575,6 +587,8 @@
         card.dataset.calendarShape = appearance.calendarShape || 'classic';
         card.dataset.calendarFont = appearance.calendarFont || 'default';
         card.dataset.calendarTheme = appearance.calendarTheme || 'none';
+        const theme = calendarThemes.find(item => item.key === appearance.calendarTheme && item.illustrated);
+        card.classList.toggle('calendar-has-illustration', !!theme);
       }
       for (const key of Object.keys(colorFields)) {
         const property = '--widget-' + key.replace(/[A-Z]/g, char => '-' + char.toLowerCase());
@@ -1150,6 +1164,11 @@
         ['photo', t('사진', '写真'), calendarPhotoSettings()]
       );
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
+      if (id === 'calendar') {
+        const art = el('div', '', 'widget-calendar-illustration');
+        art.setAttribute('aria-hidden', 'true');
+        previewCard.append(art);
+      }
       previewCard.append(el('h3', titles[id]));
       if (id === 'calendar') {
         const dates = el('div', '', 'widget-preview-dates');
@@ -1261,6 +1280,12 @@
           sample.style.setProperty('--theme-dots', colors.dates.todayFill);
           sample.style.setProperty('--theme-selected', colors.dates.selectedFill);
           for (let number = 1; number <= 7; number++) sample.append(el('span', String(number)));
+          if (theme.illustrated) {
+            const art = el('span', '', 'widget-calendar-illustration');
+            art.setAttribute('aria-hidden', 'true');
+            item.classList.add('calendar-has-illustration');
+            item.append(art);
+          }
           item.append(sample, document.createTextNode(theme.name));
           list.append(item);
         }

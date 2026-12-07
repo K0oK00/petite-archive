@@ -521,3 +521,20 @@ body #app .petite-widget-v39>:is(.resize-top,.resize-bottom){
 body #app .petite-widget-v39>:is(.resize-left,.resize-right){
  width:9px!important;height:calc(100% - 36px)!important;
 }
+
+[data-calendar-theme=spring]{--calendar-illustration:url('./calendar-art/spring.webp')}
+[data-calendar-theme=summer]{--calendar-illustration:url('./calendar-art/summer.webp')}
+[data-calendar-theme=autumn]{--calendar-illustration:url('./calendar-art/autumn.webp')}
+[data-calendar-theme=winter]{--calendar-illustration:url('./calendar-art/winter.webp')}
+[data-calendar-theme=ocean]{--calendar-illustration:url('./calendar-art/ocean.webp')}
+[data-calendar-theme=forest]{--calendar-illustration:url('./calendar-art/forest.webp')}
+
+.widget-calendar-illustration{display:none}
+.calendar-has-illustration .widget-calendar-illustration{
+ display:block;aspect-ratio:16/5;min-width:0;
+ background:var(--calendar-illustration) center/cover no-repeat;
+ border-radius:7px;grid-column:1/-1;
+}
+.widget-calendar-content > .widget-calendar-illustration{margin-bottom:7px}
+.widget-calendar-theme > .widget-calendar-illustration{aspect-ratio:5/2;border-radius:4px}
+.widget-theme-preview > .widget-calendar-illustration{margin-bottom:5px}
