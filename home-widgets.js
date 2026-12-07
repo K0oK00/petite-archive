@@ -21,7 +21,7 @@
     const effects=Array.from({length:Math.max(1,count)},(_,i)=>hslHex(h+(fixed?randomBetween(-24,24):i*offset+randomBetween(-16,16)),fixed&&base.s<.12?randomBetween(0,10):Math.max(9,s+randomBetween(-14,16)),dark?randomBetween(47,87):randomBetween(40,94)));
     // Pair page stays legible with existing theme styles; dark looks remain available on widgets.
     const pageBg=dark?hslHex(h,22,88):bg,pageSurface=dark?hslHex(h2,15,96):surface,pageAccent=dark?hslHex(h,s,36):accent;
-    return {card,dates,effects,page:[pageAccent,soft,pageBg,pageSurface,border],wheel:[accent,border,soft,bg,text]};
+    return {mode,card,dates,effects,page:[pageAccent,soft,pageBg,pageSurface,border],wheel:[accent,border,soft,bg,text]};
   };
   window.petiteRandomControls=function(scope,ja=false,onChange=null){
     const root=document.createElement('div');root.className='petite-random-controls';
@@ -256,14 +256,14 @@
     }
 
     const liveTypes=['clock','today','countdown','yearProgress','quote','weather'];
-    const clockFaces=[['mono','모노','等幅'],['soft','기본','標準'],['round','말랑','丸文字'],['segment','레트로 LCD','レトロLCD'],['led','LED','LED'],['matrix','도트 매트릭스','ドット'],['flip','플립 카드','フリップ'],['thin','슬림','スリム'],['bold','볼드','太字'],['stack','세로 스택','縦型'],['hand','손글씨','手書き']];
+    const clockFaces=[['airy','에어리','エアリー'],['editorial','에디토리얼','エディトリアル'],['bubble','말랑 캔디','キャンディ'],['retro','레트로 라벨','レトロラベル'],['minimal','미니멀','ミニマル'],['mono','모노','等幅'],['soft','기본','標準'],['round','말랑','丸文字'],['segment','레트로 LCD','レトロLCD'],['led','LED','LED'],['matrix','도트 매트릭스','ドット'],['flip','플립 카드','フリップ'],['thin','슬림','スリム'],['bold','볼드','太字'],['stack','세로 스택','縦型'],['hand','손글씨','手書き']];
     const segmentMap=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
     const matrixMap=['01110/10001/10011/10101/11001/10001/01110','00100/01100/00100/00100/00100/00100/01110','01110/10001/00001/00010/00100/01000/11111','11110/00001/00001/01110/00001/00001/11110','00010/00110/01010/10010/11111/00010/00010','11111/10000/10000/11110/00001/00001/11110','01110/10000/10000/11110/10001/10001/01110','11111/00001/00010/00100/01000/01000/01000','01110/10001/10001/01110/10001/10001/01110','01110/10001/10001/01111/00001/00001/01110'];
     function clockArtwork(value,time,face,config={}){
       const sig=[time,face,config.ghost!==false,config.colonBlink===true].join('|');
       if(value.dataset.clockSignature===sig)return;
       value.dataset.clockSignature=sig;value.setAttribute('aria-label',time);value.replaceChildren();
-      if(!['segment','led','matrix','flip','stack'].includes(face)){value.textContent=time;return}
+      if(face==='retro'||face==='bubble'){for(const ch of time)value.append(el('span',ch,ch===':'?'petite-clock-punct':'petite-clock-character'));return}if(!['segment','led','matrix','flip','stack'].includes(face)){value.textContent=time;return}
       if(face==='stack'){for(const part of time.split(':'))value.append(el('span',part,'petite-clock-stack-part'));return}
       if(face==='flip'){for(const ch of time){value.append(el('span',ch,ch===':'?'petite-clock-colon':'petite-clock-tile'))}return}
       const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
@@ -314,6 +314,16 @@ body #app .widget-live-card[data-live-type=clock][data-clock-font=bold]>.widget-
 body #app .widget-live-card[data-live-type=clock][data-clock-font=thin]>.widget-live-value{font-weight:300!important}
 body #app .widget-live-card[data-live-type=clock] .petite-clock-vector{width:90%;height:auto;max-height:94px;margin:auto}
 body #app .petite-clock-face-sample .widget-live-value{font-weight:350;text-align:center}
+body #app .widget-live-card[data-live-type=clock]>.widget-live-value{font-size:calc(clamp(10px,9.8cqi,55px) * var(--widget-font-factor,1))!important}
+body #app :is(.widget-live-card,.petite-clock-face-sample)[data-clock-font=airy] .widget-live-value{font-family:'Outfit','Helvetica Neue',sans-serif!important;font-weight:250!important;letter-spacing:.075em!important}
+body #app :is(.widget-live-card,.petite-clock-face-sample)[data-clock-font=editorial] .widget-live-value{font-family:'Gowun Dodum','Helvetica Neue',sans-serif!important;font-weight:400!important;letter-spacing:.12em!important}
+body #app :is(.widget-live-card,.petite-clock-face-sample)[data-clock-font=minimal] .widget-live-value{font-family:'Helvetica Neue',system-ui,sans-serif!important;font-weight:300!important;letter-spacing:-.045em!important}
+body #app :is(.widget-live-card,.petite-clock-face-sample)[data-clock-font=bubble] .widget-live-value{display:flex;justify-content:center;gap:.06em;font-family:ui-rounded,'Arial Rounded MT Bold',sans-serif!important;font-weight:450!important}
+body #app [data-clock-font=bubble] .petite-clock-character{display:inline-block;min-width:.65em;background:color-mix(in srgb,var(--widget-accent,var(--ui-accent,#c3a5bd)) 12%,transparent);border-radius:.35em;padding:.1em .06em}
+body #app :is(.widget-live-card,.petite-clock-face-sample)[data-clock-font=retro] .widget-live-value{display:flex;justify-content:center;gap:.04em;font-family:ui-monospace,monospace!important;font-weight:350!important}
+body #app [data-clock-font=retro] .petite-clock-character{min-width:.65em;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:3px;padding:.08em .03em}
+body #app .widget-live-card[data-live-type=clock][data-clock-font=stack]>.widget-live-value{font-size:calc(clamp(14px,16cqi,60px) * var(--widget-font-factor,1))!important}
+
 body #app .petite-random-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 body #app .petite-random-controls select,.petite-random-controls select{width:auto!important;max-width:100%;min-width:0;font-size:12px!important;padding:5px 8px!important;margin:0!important}
 body #app .petite-random-controls input[type=color],.petite-random-controls input[type=color]{width:35px!important;height:32px!important;padding:2px!important;margin:0!important}
@@ -399,7 +409,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
         const h=now.getHours(),pad=n=>String(n).padStart(2,'0');
         main=pad(config.hour12?(h%12||12):h)+':'+pad(now.getMinutes())+(config.seconds===false?'':':'+pad(now.getSeconds()));
         sub=[config.hour12?(h<12?'AM':'PM'):'',config.date===false?'':new Intl.DateTimeFormat(locale,{month:'long',day:'numeric',weekday:'short'}).format(now)].filter(Boolean).join(' · ');
-        card.dataset.clockFont=config.font||'mono';card.dataset.clockBlink=String(config.colonBlink===true);
+        card.dataset.clockFont=config.font||'airy';card.dataset.clockBlink=String(config.colonBlink===true);
       }else if(type==='weather'){
         const place=config.place;
         if(!place||!Number.isFinite(place.latitude)||!Number.isFinite(place.longitude)){main='—°';sub=t('도시를 설정해 줘','都市を設定してください')}
@@ -426,7 +436,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
         main=config.text??t('좋아하는 문장을 적어 봐.','好きな言葉を書いてみよう。');sub=config.caption||'';
         card.dataset.quoteAlign=config.align||'center';
       }
-      if(type==='clock')clockArtwork(value,main,config.font||'mono',config);else if(type==='weather')paintWeatherArt(card,value,weatherKind,main,config.autoWeatherEffect!==false);else if(value.textContent!==main)value.textContent=main;
+      if(type==='clock')clockArtwork(value,main,config.font||'airy',config);else if(type==='weather')paintWeatherArt(card,value,weatherKind,main,config.autoWeatherEffect!==false);else if(value.textContent!==main)value.textContent=main;
       if(caption.textContent!==sub)caption.textContent=sub;
       caption.hidden=!sub;
     }
@@ -735,6 +745,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
     function applyPalette(index, id, randomDesign = false, scope = 'all') {
       lastPalette = index;
       const generated=index===-1?window.petiteRandomPalette('widgets',window.petiteRandomSeed('widgets')):null;
+      const looks=[{design:'glass',pattern:'none',radius:18,borderWidth:1,shadow:'default',font:'round'},{design:'stamp',pattern:'dots',radius:8,borderWidth:2,shadow:'default',font:'outfit'},{design:'paper',pattern:'grid',radius:5,borderWidth:1,shadow:'default',font:'gaegu'},{design:'ticket',pattern:'stripe',radius:6,borderWidth:1,shadow:'default',font:'mono'},{design:'glass',pattern:'gradient',radius:22,borderWidth:0,shadow:'default',font:'clean'},{design:'plain',pattern:'none',radius:4,borderWidth:0,shadow:'default',font:'clean'},{design:'double',pattern:'none',radius:12,borderWidth:2,shadow:'default',font:'outfit'},{design:'plain',pattern:'none',radius:3,borderWidth:1,shadow:'default',font:'clean'}];
       const idsToColor = id ? [id] : state.order.filter(widget => state.visible.includes(widget));
       const pick = list => list[Math.floor(Math.random() * list.length)][0];
       idsToColor.forEach((widget, i) => {
@@ -742,8 +753,9 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
         changeAppearance(widget, {
           ...(scope !== 'dates' && colors.card),
           ...(typeOf(widget) === 'calendar' && scope !== 'card' && colors.dates),
-          ...(randomDesign && { design: pick(designs.filter(([v])=>v!==(state.appearances[widget]?.design||'plain'))), pattern:pick(widgetPatterns), ...(typeOf(widget) === 'calendar' && { mark: pick(marks),calendarShape:pick(calendarShapes) }) })
+          ...(randomDesign && { ...(generated?looks[generated.mode]:{design:pick(designs),pattern:pick(widgetPatterns)}), ...(typeOf(widget) === 'calendar' && { mark: pick(marks),calendarShape:pick(calendarShapes) }) })
         });
+        if(randomDesign&&typeOf(widget)==='clock'&&generated){const faces=['airy','bubble','editorial','retro','thin','minimal','led','mono'];state.widgetContent[widget]={...(state.widgetContent[widget]||{}),font:faces[generated.mode]};changeAppearance(widget,{font:'default'});paintLive(widget)}
         applyAppearance(widget, sections[widget]);
         play(sections[widget], 'fade');
       });
@@ -1787,7 +1799,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
             toggle(t('초 표시','秒を表示'),'seconds',cfg.seconds!==false);
             toggle(t('12시간제','12時間制'),'hour12',cfg.hour12===true);
             toggle(t('날짜 표시','日付を表示'),'date',cfg.date!==false);
-            {const gallery=el('div','','petite-clock-gallery');for(const [face,ko,jp] of clockFaces){const sample=el('div','','petite-clock-face-sample');sample.dataset.clockFont=face;const digits=el('div','','widget-live-value');clockArtwork(digits,'12:34',face);sample.append(digits);const b=button('',()=>{changeContent({font:face});for(const x of gallery.children)x.setAttribute('aria-pressed',String(x===b))});b.setAttribute('aria-pressed',String((cfg.font||'mono')===face));b.append(sample,el('span',t(ko,jp)));gallery.append(b)}textPage.append(el('h4',t('시계 스타일','時計のスタイル')),gallery);toggle(t('꺼진 숫자 잔상','消灯セグメント'),'ghost',cfg.ghost!==false);}
+            {const gallery=el('div','','petite-clock-gallery');for(const [face,ko,jp] of clockFaces){const sample=el('div','','petite-clock-face-sample');sample.dataset.clockFont=face;const digits=el('div','','widget-live-value');clockArtwork(digits,'12:34',face);sample.append(digits);const b=button('',()=>{changeContent({font:face});for(const x of gallery.children)x.setAttribute('aria-pressed',String(x===b))});b.setAttribute('aria-pressed',String((cfg.font||'airy')===face));b.append(sample,el('span',t(ko,jp)));gallery.append(b)}textPage.append(el('h4',t('시계 스타일','時計のスタイル')),gallery);toggle(t('꺼진 숫자 잔상','消灯セグメント'),'ghost',cfg.ghost!==false);}
             
             break;
           case 'weather':{
