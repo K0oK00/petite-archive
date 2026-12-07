@@ -506,6 +506,94 @@
 
     const calendarViewport = calendar.querySelector('.widget-calendar-viewport');
     const calendarContent = calendar.querySelector('.widget-calendar-content');
+    const calendarPhoto = calendar.querySelector('.widget-calendar-photo');
+    const photoKey = key + ':calendar-photo';
+    let photoSource = '';
+    let photoRevision = 0;
+    try {
+      if (account) photoSource = localStorage.getItem(photoKey) || '';
+    } catch {}
+    function showCalendarPhoto() {
+      if (!calendarPhoto) return;
+      calendarPhoto.hidden = !photoSource;
+      if (photoSource) calendarPhoto.src = photoSource;
+      else calendarPhoto.removeAttribute('src');
+      fitCalendar();
+    }
+    async function prepareCalendarPhoto(file) {
+      const source = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const drawing = canvas.getContext('2d');
+        drawing.fillStyle = '#ffffff';
+        drawing.fillRect(0, 0, canvas.width, canvas.height);
+        drawing.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.83);
+      } finally {
+        URL.revokeObjectURL(source);
+      }
+    }
+    showCalendarPhoto();
+
+    function calendarPhotoSettings() {
+      const panel = el('div', '', 'widget-settings-page');
+      const input = el('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.hidden = true;
+      const preview = el('img', '', 'widget-calendar-photo');
+      preview.alt = t('달력 사진 미리보기', 'カレンダー写真のプレビュー');
+      const message = el('p', '', 'widget-status');
+      message.setAttribute('role', 'status');
+      const choose = button('', () => input.click());
+      const remove = button(t('사진 빼기', '写真を外す'), () => {
+        ++photoRevision;
+        writePhoto('');
+      });
+      function refresh() {
+        choose.textContent = photoSource ? t('사진 바꾸기', '写真を変更') : t('사진 고르기', '写真を選ぶ');
+        preview.hidden = remove.hidden = !photoSource;
+        if (photoSource) preview.src = photoSource;
+        else preview.removeAttribute('src');
+      }
+      function writePhoto(source) {
+        try {
+          if (source) localStorage.setItem(photoKey, source);
+          else localStorage.removeItem(photoKey);
+          photoSource = source;
+          showCalendarPhoto();
+          refresh();
+          message.textContent = '';
+        } catch {
+          message.textContent = t('이 브라우저에 사진 변경을 저장할 수 없어.', 'このブラウザーに写真の変更を保存できません。');
+        }
+      }
+      input.addEventListener('change', async () => {
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        const revision = ++photoRevision;
+        message.textContent = t('사진 준비 중…', '写真を準備中…');
+        try {
+          const source = await prepareCalendarPhoto(file);
+          if (revision === photoRevision && deck.isConnected) writePhoto(source);
+        } catch {
+          if (revision === photoRevision) message.textContent = t('이 사진을 열 수 없어. 다른 사진을 골라 줘.', 'この写真を開けません。別の写真を選んでください。');
+        }
+      });
+      const actions = el('div', '', 'widget-calendar-photo-actions');
+      actions.append(choose, remove);
+      panel.append(preview, actions, input, message);
+      refresh();
+      return panel;
+    }
+
     function fitCalendar() {
       if (!calendarViewport?.isConnected || !calendarViewport.clientWidth) return;
       const width = calendarViewport.clientWidth;
@@ -891,7 +979,8 @@
       ];
       const themesPage = el('div', '', 'widget-settings-page');
       if (id === 'calendar') pages.push(
-        ['dates', t('날짜 색', '日付色'), dateColors], ['themes', t('테마', 'テーマ'), themesPage]
+        ['dates', t('날짜 색', '日付色'), dateColors], ['themes', t('테마', 'テーマ'), themesPage],
+        ['photo', t('사진', '写真'), calendarPhotoSettings()]
       );
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
       previewCard.append(el('h3', titles[id]));

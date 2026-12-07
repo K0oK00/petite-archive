@@ -388,3 +388,10 @@ body :is(#app,.widget-drag-portal) [data-calendar-shape=planner] .archive-calend
  linear-gradient(transparent 43%,currentColor 43% 54%,transparent 54%)
 }
 body #app .widget-settings .widget-theme-preview[data-calendar-shape=wall]{padding-top:16px}
+
+.widget-calendar-photo{
+ display:block;width:100%;height:clamp(76px,25vw,158px);object-fit:cover;
+ border-radius:8px;margin:0 0 8px;grid-column:1/-1;
+}
+.widget-calendar-photo[hidden],.widget-calendar-photo-actions button[hidden]{display:none}
+.widget-calendar-photo-actions{display:flex;flex-wrap:wrap;gap:6px}
