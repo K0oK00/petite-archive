@@ -25,7 +25,7 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, placements: {}, position: 'after', memo: '' };
+    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '' };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -256,7 +256,11 @@
       [t('벚꽃', '桜'), ['#fff2f5', '#fce5ec', '#f3c7d9', '#9c3f65', '#4b2638']],
       [t('정원', '庭'), ['#eff8f1', '#e3f2de', '#c0ddcb', '#326950', '#244234']],
       [t('새벽', '夜明け'), ['#f1f0ff', '#e9e5fb', '#cfcaef', '#6454a5', '#332950']],
-      [t('살구', '杏'), ['#fff5eb', '#faead7', '#efc6a5', '#9c522e', '#503224']]
+      [t('살구', '杏'), ['#fff5eb', '#faead7', '#efc6a5', '#9c522e', '#503224']],
+      [t('소다', 'ソーダ'), ['#eff8ff', '#d9eff8', '#bbdce8', '#286178', '#163b4c']],
+      [t('체리', 'チェリー'), ['#fff3ef', '#fbe2da', '#facac0', '#9e353c', '#4f2530']],
+      [t('레몬', 'レモン'), ['#fffae9', '#f6edc7', '#e4d898', '#6b5c20', '#413b24']],
+      [t('라벤더', 'ラベンダー'), ['#f8f2ff', '#ede1f7', '#dfcdee', '#74518c', '#402f52']]
     ];
     const designs = [
       ['plain', t('기본', '標準')], ['paper', t('종이', 'ペーパー')],
@@ -268,7 +272,9 @@
     ];
     const calendarShapes = [
       ['classic', t('기본', '標準')], ['wall', t('벽걸이', '壁掛け')],
-      ['desk', t('탁상', '卓上')], ['planner', t('플래너', '手帳')]
+      ['desk', t('탁상', '卓上')], ['planner', t('플래너', '手帳')],
+      ['postcard', t('엽서', '絵はがき')], ['sticker', t('스티커', 'シール')],
+      ['strip', t('필름', 'フィルム')], ['notebook', t('링노트', 'リングノート')]
     ];
     const calendarFonts = [
       ['default', t('기본', '標準')], ['dodum', t('둥글', '丸ゴシック')],
@@ -278,7 +284,11 @@
       { key: 'label', name: t('꽃 스티커', '花のシール'), palette: 0, design: 'paper', mark: 'pill', font: 'gaegu' },
       { key: 'ledger', name: t('정원 모눈', '庭の方眼紙'), palette: 1, design: 'grid', mark: 'square', font: 'mono' },
       { key: 'night', name: t('새벽 수첩', '夜明けの手帳'), palette: 2, design: 'ticket', mark: 'outline', font: 'dodum' },
-      { key: 'minimal', name: t('살구 여백', '杏の余白'), palette: 3, design: 'plain', mark: 'rounded', font: 'default' }
+      { key: 'minimal', name: t('살구 여백', '杏の余白'), palette: 3, design: 'plain', mark: 'rounded', font: 'default' },
+      { key: 'soda', name: t('소다 필름', 'ソーダフィルム'), palette: 4, design: 'ticket', mark: 'outline', font: 'mono', shape: 'strip' },
+      { key: 'cherry', name: t('체리 엽서', 'チェリーの絵はがき'), palette: 5, design: 'paper', mark: 'pill', font: 'gaegu', shape: 'postcard' },
+      { key: 'lemon', name: t('레몬 스티커', 'レモンシール'), palette: 6, design: 'plain', mark: 'rounded', font: 'dodum', shape: 'sticker' },
+      { key: 'lavender', name: t('라벤더 링노트', 'ラベンダーのリングノート'), palette: 7, design: 'paper', mark: 'square', font: 'default', shape: 'notebook' }
     ];
     const colorFields = {
       background: [t('바탕', '背景'), '#fff5f8'],
@@ -323,6 +333,103 @@
         play(sections[widget], 'fade');
       });
       save();
+    }
+
+    function savedCalendarThemes(apply, presets) {
+      const panel = el('section', '', 'widget-settings-page widget-saved-themes');
+      panel.append(el('h4', t('내 테마', 'マイテーマ')));
+      const name = el('input');
+      name.maxLength = 48;
+      name.placeholder = t('테마 이름', 'テーマ名');
+      name.setAttribute('aria-label', name.placeholder);
+      const list = el('select');
+      list.setAttribute('aria-label', t('저장한 테마', '保存したテーマ'));
+      const status = el('p');
+      status.setAttribute('role', 'status');
+      const importInput = el('input');
+      Object.assign(importInput, { type: 'file', accept: '.json,application/json', hidden: true });
+      const themes = state.calendarThemes;
+      const features = {
+        design: designs, mark: marks, calendarShape: calendarShapes, calendarFont: calendarFonts,
+        calendarTheme: calendarThemes.map(({ key }) => [key])
+      };
+      function cleanAppearance(raw) {
+        const clean = {};
+        for (const key of Object.keys(colorFields)) if (hex(raw?.[key])) clean[key] = raw[key];
+        for (const [key, allowed] of Object.entries(features)) {
+          if (allowed.some(([value]) => value === raw?.[key])) clean[key] = raw[key];
+        }
+        return clean;
+      }
+      function persist(theme) {
+        themes.push({ id: crypto.randomUUID(), ...theme });
+        save();
+        refresh(themes.at(-1).id);
+      }
+      function refresh(selected) {
+        list.replaceChildren(...themes.map(theme => {
+          const option = el('option', theme.name);
+          option.value = theme.id;
+          return option;
+        }));
+        if (selected) list.value = selected;
+        list.disabled = loadTheme.disabled = exportTheme.disabled = removeTheme.disabled = !themes.length;
+      }
+      const selected = () => themes.find(theme => theme.id === list.value);
+      const storeTheme = button(t('현재 꾸밈 저장', '今の装飾を保存'), () => {
+        if (!name.value.trim()) return name.focus();
+        persist({ name: name.value.trim(), appearance: cleanAppearance(state.appearances.calendar) });
+        name.value = '';
+      });
+      const loadTheme = button(t('적용', '適用'), () => {
+        const theme = selected();
+        if (!theme) return;
+        state.appearances.calendar = {};
+        apply(theme.appearance);
+        for (const preset of presets.children) preset.setAttribute('aria-pressed', 'false');
+      });
+      const removeTheme = button(t('삭제', '削除'), () => {
+        const index = themes.indexOf(selected());
+        if (index < 0) return;
+        themes.splice(index, 1);
+        save();
+        refresh();
+      });
+      const exportTheme = button(t('파일로 내보내기', 'ファイルに書き出す'), () => {
+        const theme = selected();
+        if (!theme) return;
+        const data = JSON.stringify({ version: 1, name: theme.name, appearance: theme.appearance });
+        const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+        const anchor = el('a');
+        anchor.href = url;
+        anchor.download = 'petite-calendar-theme.json';
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      });
+      importInput.addEventListener('change', async () => {
+        const file = importInput.files[0];
+        importInput.value = '';
+        if (!file) return;
+        try {
+          if (file.size > 16384) throw Error();
+          const data = JSON.parse(await file.text());
+          if (data?.version !== 1 || typeof data.name !== 'string' || !data.name.trim() ||
+              !data.appearance || typeof data.appearance !== 'object' || Array.isArray(data.appearance)) throw Error();
+          if (!deck.isConnected) return;
+          persist({ name: data.name.trim().slice(0, 48), appearance: cleanAppearance(data.appearance) });
+          status.textContent = t('내 테마에 저장했어.', 'マイテーマに保存しました。');
+        } catch {
+          status.textContent = t('달력 테마 파일을 확인해 줘.', 'カレンダーのテーマファイルを確認してください。');
+        }
+      });
+      const actions = el('div', '', 'widget-calendar-photo-actions');
+      actions.append(loadTheme, removeTheme, exportTheme,
+        button(t('파일 불러오기', 'ファイルを読み込む'), () => importInput.click()));
+      panel.append(name, storeTheme, list, actions, importInput, status);
+      refresh();
+      return panel;
     }
 
     function choice(label, options, current, update) {
@@ -408,6 +515,7 @@
     const size = id => ({ width: 50, height: 0, ...state.sizes[id] });
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
+      if (card === sections[id]) card.dataset.idleMotion = state.motion[id] || 'off';
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
       if (id === 'calendar') {
@@ -515,7 +623,10 @@
     } catch {}
     function showCalendarPhoto() {
       if (!calendarPhoto) return;
-      calendarPhoto.hidden = !photoSource;
+      const options = state.calendarPhotoOptions;
+      calendarPhoto.hidden = !photoSource || options.visible === false;
+      calendarPhoto.dataset.inset = String(!!options.inset);
+      calendarPhoto.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
       if (photoSource) calendarPhoto.src = photoSource;
       else calendarPhoto.removeAttribute('src');
       fitCalendar();
@@ -582,7 +693,37 @@
       });
       const actions = el('div', '', 'widget-calendar-photo-actions');
       actions.append(choose, remove);
-      panel.append(preview, actions, input, message);
+      const options = state.calendarPhotoOptions;
+      function toggle(label, checked, update) {
+        const wrapper = el('label', label, 'widget-calendar-photo-toggle');
+        const control = el('input');
+        control.type = 'checkbox';
+        control.checked = checked;
+        control.addEventListener('change', () => update(control.checked));
+        wrapper.prepend(control);
+        return wrapper;
+      }
+      const sizeLabel = el('label', t('사진 크기 (%)', '写真サイズ (%)'));
+      const scale = el('input');
+      Object.assign(scale, { type: 'range', min: 25, max: 100, value: options.scale ?? 75 });
+      sizeLabel.hidden = !options.inset;
+      function updateOptions(patch) {
+        Object.assign(options, patch);
+        sizeLabel.hidden = !options.inset;
+        preview.dataset.inset = String(!!options.inset);
+        preview.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
+        showCalendarPhoto();
+        save();
+      }
+      scale.addEventListener('input', () => updateOptions({ scale: Number(scale.value) }));
+      sizeLabel.append(scale);
+      preview.dataset.inset = String(!!options.inset);
+      preview.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
+      panel.append(
+        toggle(t('달력에 사진 표시', 'カレンダーに写真を表示'), options.visible !== false, visible => updateOptions({ visible })),
+        toggle(t('여백을 두고 사진 축소', '余白を作って写真を縮小'), !!options.inset, inset => updateOptions({ inset })),
+        sizeLabel, preview, actions, input, message
+      );
       refresh();
       return panel;
     }
@@ -1074,7 +1215,7 @@
           const colors = paletteAppearance(theme.palette);
           const item = button('', () => {
             updateAppearance({ ...colors.card, ...colors.dates, design: theme.design, mark: theme.mark,
-              calendarFont: theme.font, calendarTheme: theme.key });
+              calendarFont: theme.font, calendarTheme: theme.key, ...(theme.shape && { calendarShape: theme.shape }) });
             for (const choice of list.children) choice.setAttribute('aria-pressed', String(choice === item));
           });
           item.dataset.calendarTheme = theme.key;
@@ -1090,7 +1231,7 @@
           item.append(sample, document.createTextNode(theme.name));
           list.append(item);
         }
-        themesPage.append(list);
+        themesPage.append(list, savedCalendarThemes(updateAppearance, list));
       }
       const resetDesign = button(t('초기화', '初期化'), () => {
         delete state.appearances[id];
@@ -1108,6 +1249,14 @@
       sizeGroup.append(
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
           state.effects[id] = value; save(); play(card, value);
+        }),
+        choice(t('자동 움직임', '自動アニメーション'), [
+          ['off', t('끄기', 'オフ')], ['float', t('살짝 떠오르기', 'ふわふわ')],
+          ['sway', t('살랑 흔들기', 'ゆらゆら')]
+        ], state.motion[id] || 'off', value => {
+          state.motion[id] = value;
+          applyAppearance(id, card);
+          save();
         }),
         sizeInput(t('너비 (%)', '幅 (%)'), 'width', 25, 100, 1),
         sizeInput(t('높이 (0은 자동)', '高さ (0は自動)'), 'height', 0, 680, 1),

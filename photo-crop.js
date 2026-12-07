@@ -49,7 +49,16 @@
           input.addEventListener('input', draw);
           return input;
         }
-        const zoom = slider(t('확대', '拡大'), 1, 4, 1);
+        const paddingLabel = element('label', t('여백 허용', '余白を許可'), controls);
+        paddingLabel.className = 'archive-photo-crop-padding';
+        const padding = element('input', '', paddingLabel);
+        padding.type = 'checkbox';
+        const zoom = slider(t('크기', 'サイズ'), 1, 4, 1);
+        padding.onchange = () => {
+          zoom.min = padding.checked ? 0.25 : 1;
+          if (!padding.checked && Number(zoom.value) < 1) zoom.value = 1;
+          draw();
+        };
         const x = slider(t('좌우', '左右'), 0, 1, 0.5);
         const y = slider(t('상하', '上下'), 0, 1, 0.5);
         const status = element('p', '', dialog);
@@ -86,8 +95,8 @@
           const { width, height } = frame.getBoundingClientRect();
           const rangeX = (image.naturalWidth / drag.box.width - 1) * width;
           const rangeY = (image.naturalHeight / drag.box.height - 1) * height;
-          if (rangeX > 0) x.value = clamp(drag.x - (event.clientX - drag.startX) / rangeX, 0, 1);
-          if (rangeY > 0) y.value = clamp(drag.y - (event.clientY - drag.startY) / rangeY, 0, 1);
+          if (Math.abs(rangeX) > 0.01) x.value = clamp(drag.x - (event.clientX - drag.startX) / rangeX, 0, 1);
+          if (Math.abs(rangeY) > 0.01) y.value = clamp(drag.y - (event.clientY - drag.startY) / rangeY, 0, 1);
           draw();
         });
         frame.addEventListener('lostpointercapture', event => {
@@ -113,11 +122,14 @@
           canvas.width = Math.max(1, Math.round(box.width * scale));
           canvas.height = Math.max(1, Math.round(box.height * scale));
           const context = canvas.getContext('2d');
-          if (local) {
+          if (local || padding.checked) {
             context.fillStyle = '#fff';
             context.fillRect(0, 0, canvas.width, canvas.height);
           }
-          context.drawImage(image, box.left, box.top, box.width, box.height, 0, 0, canvas.width, canvas.height);
+          const scaleX = canvas.width / box.width;
+          const scaleY = canvas.height / box.height;
+          context.drawImage(image, -box.left * scaleX, -box.top * scaleY,
+            image.naturalWidth * scaleX, image.naturalHeight * scaleY);
           canvas.toBlob(blob => {
             if (!dialog.open) return;
             if (!blob) {
