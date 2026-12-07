@@ -29,7 +29,13 @@ body #app .widget-frame .widget-resize{
  background:var(--ui-surface,#fff)!important;border-color:var(--petite-border)!important;
  display:inline-grid;width:32px;place-items:center;
 }
-.widget-frame.is-editing .archive-home-widget{padding-bottom:39px}
+.widget-frame.can-edit .archive-home-widget{padding-bottom:38px;touch-action:manipulation}
+.widget-card-controls:has(> :only-child){position:absolute;left:7px;bottom:3px;z-index:1;min-height:0}
+body #app .widget-card-controls:has(> :only-child) .widget-grip,
+body #app .widget-frame .widget-resize{opacity:.54}
+body #app .widget-card-controls:has(> :only-child) .widget-grip:is(:hover,:focus-visible),
+body #app .widget-frame .widget-resize:is(:hover,:focus-visible){opacity:1}
+.widget-dday{flex:none;color:var(--ui-accent);font-variant-numeric:tabular-nums}
 .widget-memo-text{white-space:pre-wrap;overflow-wrap:anywhere}
 body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-align:left;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
 @media(max-width:500px){

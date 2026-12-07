@@ -16,12 +16,14 @@
       return item;
     };
     const key = 'petite-home-widgets-v1:' + account + ':' + scope;
-    const ids = ['calendar', 'recent', 'memo', 'favorites'];
+    const ids = ['calendar', 'recent', 'memo', 'favorites', 'anniversary', 'random'];
     const titles = {
       calendar: t('달력', 'カレンダー'),
       recent: t('최근 추가한 페어', '最近追加したペア'),
       memo: t('한 줄 메모', 'ひとことメモ'),
-      favorites: t('즐겨찾기', 'お気に入り')
+      favorites: t('즐겨찾기', 'お気に入り'),
+      anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
+      random: t('랜덤 페어', 'ランダムペア')
     };
     const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, position: 'after', memo: '' };
     let state = { ...defaults };
@@ -48,7 +50,43 @@
     const starred = rows.filter(pair => pair.theme?.favorite).slice(0, 5);
     for (const pair of starred) favorites.append(pairButton(pair));
     if (!starred.length) favorites.append(el('p', t('즐겨찾기한 페어가 없어.', 'お気に入りのペアはまだありません。')));
-    const sections = { calendar, recent, memo, favorites };
+    const anniversary = el('section', '', 'archive-home-widget');
+    anniversary.append(el('h3', titles.anniversary));
+    const today = new Date();
+    const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    const upcoming = rows.flatMap(pair => {
+      const config = pair.theme?.petiteDecor;
+      const date = config?.dday;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return [];
+      const [startYear, month, day] = date.split('-').map(Number);
+      const original = Date.UTC(startYear, month - 1, day);
+      if (new Date(original).getUTCDate() !== day) return [];
+      let year = Math.max(startYear, today.getFullYear());
+      while (Date.UTC(year, month - 1, day) < todayUtc || new Date(Date.UTC(year, month - 1, day)).getUTCDate() !== day) year++;
+      return [{ pair, label: config.ddayName || pair.title, days: (Date.UTC(year, month - 1, day) - todayUtc) / 86400000 }];
+    }).sort((a, b) => a.days - b.days).slice(0, 3);
+    for (const { pair, label, days } of upcoming) {
+      const link = pairButton(pair);
+      link.textContent = label;
+      link.append(el('span', days ? 'D-' + days : 'D-DAY', 'widget-dday'));
+      anniversary.append(link);
+    }
+    if (!upcoming.length) anniversary.append(el('p', t('등록된 페어 기념일이 없어.', '登録された記念日がありません。')));
+
+    const random = el('section', '', 'archive-home-widget');
+    const drawResult = el('div', '', 'widget-random-result');
+    drawResult.setAttribute('aria-live', 'polite');
+    let previousPair;
+    const pick = button(t('한 페어 뽑기', 'ペアを引く'), () => {
+      const choices = rows.length > 1 ? rows.filter(pair => pair !== previousPair) : rows;
+      previousPair = choices[Math.floor(Math.random() * choices.length)];
+      drawResult.replaceChildren(pairButton(previousPair));
+      play(drawResult, 'float');
+    });
+    pick.disabled = !rows.length;
+    random.append(el('h3', titles.random), pick, drawResult);
+    if (!rows.length) random.append(el('p', t('아직 등록된 페어가 없어.', 'まだペアがありません。')));
+    const sections = { calendar, recent, memo, favorites, anniversary, random };
     const deck = el('div', '', 'widget-deck');
     const toolbar = el('div', '', 'widget-toolbar');
     const tools = el('div', '', 'widget-tools');
@@ -165,7 +203,7 @@
 
     function renderSettings() {
       settings.replaceChildren();
-      settings.hidden = !editing || !selected;
+      settings.hidden = !selected;
       if (settings.hidden) return;
       const id = selected;
       const palette = [
@@ -193,6 +231,10 @@
         return control;
       }
       settings.append(el('strong', titles[id]),
+        button(t('닫기', '閉じる'), () => {
+          selected = ''; renderSettings();
+          deck.querySelector('[data-widget-id="' + id + '"] .widget-grip')?.focus();
+        }),
         choice(t('색', '色'), palette, state.tones[id] || 'default', value => {
           state.tones[id] = value; styleCard(id, card); save();
         }),
@@ -216,21 +258,54 @@
       }
     }
 
+    function showSettings(id, selector = 'select') {
+      selected = id;
+      renderSettings();
+      settings.querySelector(selector)?.focus();
+    }
+
+    function bindQuickSettings(card, id) {
+      if (!account) return;
+      const isControl = event => event.target.closest('button, input, select, textarea, a');
+      card.ondblclick = event => {
+        if (!isControl(event)) showSettings(id);
+      };
+      let start, lastTap;
+      card.onpointerdown = event => {
+        if (event.pointerType === 'touch' && !isControl(event)) start = event;
+      };
+      card.onpointercancel = () => { start = lastTap = null; };
+      card.onpointerup = event => {
+        const down = start;
+        start = null;
+        if (!down || down.pointerId !== event.pointerId || isControl(event) ||
+          Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 10) return;
+        if (lastTap && event.timeStamp - lastTap.timeStamp < 360 &&
+          Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 25) {
+          lastTap = null;
+          showSettings(id);
+        } else lastTap = event;
+      };
+    }
+
     function draw() {
       deck.replaceChildren();
       const visible = state.order.filter(id => state.visible.includes(id));
       for (const [index, id] of visible.entries()) {
         const card = sections[id];
         card.dataset.widgetId = id;
-        const frame = el('div', '', editing ? 'widget-frame is-editing' : 'widget-frame');
-        if (editing) {
+        const frame = el('div', '', account ? 'widget-frame can-edit' : 'widget-frame');
+        bindQuickSettings(card, id);
+        if (account) {
           const controls = el('div', '', 'widget-card-controls');
-          const drag = button('⠿', () => { selected = id; renderSettings(); settings.querySelector('select')?.focus(); });
+          let moved = false;
+          const drag = button('⠿', () => { if (!moved) showSettings(id); });
           drag.title = t('끌어서 위젯 이동', 'ドラッグして移動');
           drag.setAttribute('aria-label', titles[id] + ' · ' + drag.title);
           drag.className = 'widget-grip';
-          pointer(drag, event => ({ x: event.clientX, y: event.clientY, target: null }), (gesture, event) => {
+          pointer(drag, event => { moved = false; return { x: event.clientX, y: event.clientY, target: null }; }, (gesture, event) => {
             if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return;
+            moved = true;
             const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.widget-frame');
             deck.querySelector('.widget-drop')?.classList.remove('widget-drop');
             gesture.target = target && target !== frame && deck.contains(target) ? target : null;
@@ -249,27 +324,29 @@
             return item;
           };
           const customize = button(t('설정', '設定'), () => {
-            selected = id; renderSettings(); settings.querySelector('select')?.focus();
+            showSettings(id);
           });
           customize.setAttribute('aria-label', titles[id] + ' · ' + customize.textContent);
-          controls.append(drag, step('‹', t('앞으로', '前へ'), visible[index - 1]),
+          controls.append(drag);
+          if (editing) controls.append(step('‹', t('앞으로', '前へ'), visible[index - 1]),
             step('›', t('뒤로', '後ろへ'), visible[index + 1]), customize);
           frame.append(controls);
         }
         frame.append(card);
-        if (editing) {
-          const resize = button('↘', () => { selected = id; renderSettings(); settings.querySelector('input[type=range]')?.focus(); });
+        if (account) {
+          let resized = false;
+          const resize = button('↘', () => { if (!resized) showSettings(id, 'input[type=range]'); });
           resize.className = 'widget-resize';
           resize.setAttribute('aria-label', titles[id] + ' · ' + t('크기 조절', 'サイズを変更'));
           frame.append(resize);
-          pointer(resize, event => ({
+          pointer(resize, event => { resized = false; return {
             x: event.clientX, y: event.clientY, width: size(id).width,
             height: card.getBoundingClientRect().height, original: state.sizes[id], changed: false
-          }), (gesture, event) => {
+          }; }, (gesture, event) => {
             const dx = event.clientX - gesture.x;
             const dy = event.clientY - gesture.y;
             if (!gesture.changed && Math.hypot(dx, dy) < 5) return;
-            gesture.changed = true;
+            gesture.changed = resized = true;
             state.sizes[id] = {
               width: cap(Math.round(gesture.width + dx * 100 / Math.max(1, deck.clientWidth)), 25, 100),
               height: cap(Math.round(gesture.height + dy), 120, 680)
