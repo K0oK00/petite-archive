@@ -165,7 +165,7 @@
     return activeBannerWindow;
   };
 
-  window.mountPetiteWidgets = (wrap, { calendar, recent, makeCalendar, makeRecent, addPhoto, rows, account, scope, ja, pairButton, pairPage = false }) => {
+  window.mountPetiteWidgets = (wrap, { calendar, recent, makeCalendar, makeRecent, addPhoto, dockHost, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {
       const item = document.createElement(tag);
@@ -781,7 +781,9 @@
       const deckBounds = deck.getBoundingClientRect();
       return Object.fromEntries(frames().map(frame => {
         const rect = frame.getBoundingClientRect();
-        return [frame.dataset.widgetId, {
+        const id=frame.dataset.widgetId, stored=state.placements[layoutKey()]?.[id];
+        if(stored?.dock)return [id,{...stored,dock:{...stored.dock}}];
+        return [id, {
           x: (rect.left - deckBounds.left) / Math.max(1, deckBounds.width),
           y: rect.top - deckBounds.top
         }];
@@ -995,11 +997,13 @@
         : null;
       deck.classList.toggle('widget-free-layout', Boolean(positions));
       if (!positions) {
+        for(const frame of cards)delete frame.dataset.bannerDocked;
         if (wasFree) for (const frame of cards) shifts.get(frame)?.cancel();
         deck.style.removeProperty('--widget-deck-height');
         return;
       }
       const width = deck.clientWidth;
+      const dockGeometry=window.petiteBannerDockGeometry?.(dockHost),deckBounds=deck.getBoundingClientRect();
       if (preview) {
         const last = cards.findIndex(card => card.dataset.widgetId === preview.id);
         if (last >= 0) cards.push(...cards.splice(last, 1));
@@ -1011,13 +1015,23 @@
       for (const frame of cards) {
         const id = frame.dataset.widgetId;
         const desired = positions[id];
+        const dock=desired?.dock;
+        if(dockGeometry&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)){
+          frame.dataset.bannerDocked=dock.side;
+          const x=dockGeometry.left+dock.x*dockGeometry.width-deckBounds.left-deck.clientLeft;
+          const y=dockGeometry.rect.top+dock.y-deckBounds.top-deck.clientTop;
+          result[id]={...desired};
+          updates.push({frame,x,y});
+          continue;
+        }
+        delete frame.dataset.bannerDocked;
         const w = frame.offsetWidth, h = frame.offsetHeight;
         const maxX = Math.max(0, width - w);
         const wantedX = cap(Math.round((desired?.x || 0) * width), 0, maxX);
         const wantedY = Math.max(0, desired?.y ?? bottom);
         const [x, y] = preview?.id===id||!desired ? findFreeSpot(wantedX,wantedY,w,h,maxX,placed,preview?.id===id?preview.direction:undefined) : [wantedX,wantedY];
         placed.push({ x, y, w, h });
-        result[id] = { x: x / Math.max(1, width), y };
+        result[id] = { x: x / Math.max(1, width), y, ...(dock?{dock}:{}) };
         updates.push({ frame, x, y });
         bottom = Math.max(bottom, y + h);
       }
@@ -1039,6 +1053,15 @@
       };
       const placeAt = (active, event) => {
         const area = deck.getBoundingClientRect();
+        const sideDrop=window.petiteBannerDockDrop?.(dockHost,frame,event,{
+          left:event.clientX-active.grabX,top:event.clientY-active.grabY,
+          width:active.width,height:active.height
+        });
+        if(sideDrop?.near){
+          if(!sideDrop.dock){preview=null;arrange();return null}
+          preview={id,minHeight:active.minHeight,positions:{...active.positions,[id]:{...active.positions[id],dock:sideDrop.dock}}};
+          return arrange();
+        }
         const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
         const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(active.minHeight + 180));
         preview = {
@@ -1081,7 +1104,7 @@
         if (!card.contains(event.target) || widgetControl(event.target)) return;
         const box = frame.getBoundingClientRect();
         const active = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-          width: box.width, left: box.left, top: box.top,
+          width: box.width, height:box.height, left: box.left, top: box.top,
           grabX: event.clientX - box.left, grabY: event.clientY - box.top };
         gesture = active;
         frame.classList.add('widget-pressing');
@@ -1095,6 +1118,7 @@
           const origin = frame.getBoundingClientRect();
           active.left = origin.left;
           active.top = origin.top;
+          active.width=origin.width;active.height=origin.height;
           active.grabX = active.x - origin.left;
           active.grabY = active.y - origin.top;
           active.positions = snapshot();
@@ -1610,6 +1634,7 @@
     let cleanGestures = [];
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(arrange) : null;
     observer?.observe(deck);
+    dockHost?.addEventListener('petite-banner-layout',arrange);
     for(const data of calendarPhotoStates.values())if(data.content)observer?.observe(data.content);
     function draw() {
       cleanGestures.forEach(clean => clean());
@@ -1694,7 +1719,8 @@
                 preview = {
                   id, minHeight: gesture.deckHeight, positions: { ...gesture.positions, [id]: {
                     x: origin.x + (horizontal < 0 ? (gesture.width - frame.offsetWidth) / width : 0),
-                    y: origin.y + (vertical < 0 ? gesture.height - card.offsetHeight : 0)
+                    y: origin.y + (vertical < 0 ? gesture.height - card.offsetHeight : 0),
+                    ...(origin.dock?{dock:{...origin.dock,x:origin.dock.x+(horizontal<0?(gesture.width-frame.offsetWidth)/Math.max(1,window.petiteBannerDockGeometry?.(dockHost)?.width||width):0),y:origin.dock.y+(vertical<0?gesture.height-card.offsetHeight:0)}}:{})
                   } }
                 };
                 arrange();
@@ -1734,6 +1760,7 @@
       closeSettings();
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
+      dockHost?.removeEventListener('petite-banner-layout',arrange);
     };
   };
 })();
