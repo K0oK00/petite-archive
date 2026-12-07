@@ -1621,13 +1621,13 @@ function petiteWidgetsRender(host,banner,d,scope){
    const cropFrame=media?.parentElement;
    const ratio=cropFrame?.classList.contains('is-cropped')?Number(cropFrame.style.getPropertyValue('--crop-ratio')):
     media?.naturalWidth/media?.naturalHeight;
-   const snapped=snapBannerSize(width,height,ratio,horizontal,vertical,gesture.available);
+   const snapped=horizontal&&!vertical?{width,height:gesture.height}:snapBannerSize(width,height,ratio,horizontal,vertical,gesture.available);
    if(vertical)v.height=snapped.height;
    if(horizontal){
     v.width=snapped.width/gesture.available*100;
     v.align=gesture.align;
    }
-   if(v.bannerSide&&!petiteCanDock(host,w,v.bannerSide,v.width||petiteWidgetWidth(w)))return;
+   if(v.bannerSide&&horizontal&&width>gesture.width&&!petiteCanDock(host,w,v.bannerSide,v.width||petiteWidgetWidth(w)))return;
    if(w===banner&&host.querySelector('[data-dock-fits="yes"]')){const old=layout[w.dataset.widgetId];const oldWidth=petiteWidgetWidth(w);const nextWidth=v.width||oldWidth;if(nextWidth>oldWidth){const bounds=petiteBannerBounds(w);const extra=nextWidth-oldWidth;const leftUsed=[...host.children].filter(el=>el.dataset.dockFits==='yes'&&el.dataset.bannerSide==='left').reduce((n,el)=>n+petiteWidgetWidth(el),0);const rightUsed=[...host.children].filter(el=>el.dataset.dockFits==='yes'&&el.dataset.bannerSide==='right').reduce((n,el)=>n+petiteWidgetWidth(el),0);if((gesture.align!=='flex-start'&&bounds.left-leftUsed<extra*(gesture.align==='center'?.5:1))||(gesture.align!=='flex-end'&&100-bounds.right-rightUsed<extra*(gesture.align==='center'?.5:1)))return}}
    layout[w.dataset.widgetId]=v;apply(w);
   }, (gesture,_point,commit)=>{
@@ -3028,8 +3028,6 @@ body #app>.petite-sitebar .petite-settings-icon[style*="--archive-menu-icon"]{fo
 body #app :is(#landing,#detail).petite-inline-widget-layout:not([hidden]):not(.story-focus){flex-direction:row!important;flex-wrap:wrap!important;align-content:flex-start!important;align-items:flex-start!important;justify-content:center!important;column-gap:6px!important}
 body #app :is(#landing,#detail).petite-inline-widget-layout:not([hidden]):not(.story-focus)>:not(.petite-widget-v39):not(.widget-banner-docked){flex:0 0 100%!important;width:100%!important;min-width:0!important}
 body #app :is(#landing,#detail).petite-inline-widget-layout:not([hidden]):not(.story-focus)>.petite-widget-v39:not([hidden]){flex:0 0 auto!important;width:calc(var(--widget-width,100%) - 3px)!important;max-width:100%!important;align-self:flex-start!important;order:var(--widget-order,-100)!important;margin:0!important}
-body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-widget-v39[style*="--widget-width: 100%"]{width:100%!important}
-body #app :is(#landing,#detail).petite-inline-widget-layout:has(>.widget-banner-docked:not([hidden]))>.petite-widget-v39[data-widget-id="banner"]{width:calc(min(var(--widget-width,100%),var(--petite-banner-room,60%)) - 3px)!important}
 body #app :is(#landing,#detail).petite-inline-widget-layout:not([hidden]):not(.story-focus)>.widget-banner-docked:not([hidden]){display:grid!important;flex:0 0 auto!important;order:calc(var(--petite-banner-order,-100) + var(--dock-side,1))!important;width:calc(var(--widget-width,40%) - 3px)!important;max-width:100%!important;align-self:flex-start!important;min-width:0!important;margin:0!important;padding:0!important}
 body #app #detail.story-focus>.widget-banner-docked{display:none!important}
 body #app :is(#landing,#detail)>.widget-banner-docked .archive-home-widget{min-width:0;max-width:100%;margin:0!important}
@@ -3054,4 +3052,21 @@ body #app :is(#landing,#detail).petite-inline-widget-layout.petite-has-banner-si
 body #app :is(#landing,#detail)[data-banner-drop]>[data-widget-id="banner"]{outline:1px dashed var(--ui-accent)!important;outline-offset:-2px}
 body #app :is(#landing,#detail)[data-banner-drop="left"]>[data-widget-id="banner"]{box-shadow:inset 5px 0 0 var(--ui-accent)!important}
 body #app :is(#landing,#detail)[data-banner-drop="right"]>[data-widget-id="banner"]{box-shadow:inset -5px 0 0 var(--ui-accent)!important}
+</style><style id="petite-photo-resize-edges-v43">
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize{
+ position:absolute!important;display:block!important;box-sizing:border-box!important;opacity:0!important;pointer-events:auto!important;touch-action:none!important;transform:none!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;z-index:20!important;
+}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-left,.resize-right){
+ top:min(24px,25%)!important;bottom:min(24px,25%)!important;width:clamp(18px,12%,30px)!important;height:auto!important;border-radius:0!important;cursor:ew-resize!important;
+}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize.resize-left{left:0!important;right:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize.resize-right{right:0!important;left:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-top,.resize-bottom){left:25%!important;right:25%!important;width:50%!important;height:clamp(12px,20%,24px)!important;cursor:ns-resize!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize.resize-top{top:0!important;bottom:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize.resize-bottom{bottom:0!important;top:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-top-left,.resize-top-right,.resize-bottom-left,.resize-bottom-right){width:25%!important;max-width:24px!important;height:clamp(12px,25%,24px)!important;z-index:21!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-top-left,.resize-top-right){top:0!important;bottom:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-bottom-left,.resize-bottom-right){bottom:0!important;top:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-top-left,.resize-bottom-left){left:0!important;right:auto!important}
+body #app :is(#landing,#detail).petite-inline-widget-layout>.petite-hero-v35.petite-widget-v39>.petite-widget-resize:is(.resize-top-right,.resize-bottom-right){right:0!important;left:auto!important}
 </style>
