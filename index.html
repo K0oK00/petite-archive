@@ -1193,11 +1193,11 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   ['none',t('없음','なし')],['hearts',t('하트 뿅뿅','ハート')],['rain',t('비','雨')],['snow',t('눈','雪')]
  ]);
  const file=document.createElement('input');
- file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';file.hidden=true;
+ file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
  const gifFile=document.createElement('input');
- gifFile.type='file';gifFile.accept='.gif,image/gif';gifFile.hidden=true;
+ gifFile.type='file';gifFile.accept='image/gif';gifFile.hidden=true;
  const choose=action(t('사진 고르기','画像を選ぶ'),()=>file.click());
- const chooseGif=action(t('GIF 원본 고르기','GIF原本を選ぶ'),()=>gifFile.click());
+ const chooseGif=action(t('움짤만 고르기','GIFのみ選ぶ'),()=>gifFile.click());
  const help=node('small',t('움짤이 멈춰 있으면 파일 앱에서 .gif 원본을 골라 줘.','アニメーションが止まる場合はファイルから.GIF原本を選んでください。'));
  function releasePreview(slide){
   if(slide.preview)URL.revokeObjectURL(slide.preview);
@@ -1243,8 +1243,11 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   cropping=true;choose.disabled=chooseGif.disabled=save.disabled=true;
   try{
    const gif=await originalBannerGif(original);
-   if(!gif&&(gifOnly||original.type==='image/gif'||/\.gif$/i.test(original.name||''))){
-    throw Error(t('원본 GIF를 읽지 못했어. 파일 앱에서 .gif 파일을 골라 줘.','ファイルから元の.GIFファイルを選んでください。'));
+   if(gifOnly&&!gif){
+    throw Error(t('움짤 선택에서는 GIF 원본만 넣을 수 있어.','GIF原本のみ選べます。'));
+   }
+   if(!gifOnly&&(gif||original.type==='image/gif'||/\.gif$/i.test(original.name||''))){
+    throw Error(t('GIF는 ‘움짤만 고르기’에서 선택해 줘.','GIFは「GIFのみ選ぶ」から選んでください。'));
    }
    const cropped=gif||await window.cropArchivePhoto(original,{ja,ratio:decorPhotoRatio(host,layout,'banner',Number(draft.bannerHeight)||180)});
    if(!cropped||closed||!validOwner()||!slides.includes(slide))return;
