@@ -195,3 +195,7 @@ body #app .widget-settings-visible :is(.widget-frame.can-edit .archive-home-widg
  touch-action:manipulation
 }
 body #app .widget-settings-visible .widget-edge{pointer-events:none}
+
+body #app .widget-settings-header{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+body #app .widget-settings-header button{cursor:pointer}
+body #app .widget-settings.is-dragging .widget-settings-header{cursor:grabbing}

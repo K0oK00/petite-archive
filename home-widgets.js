@@ -101,6 +101,8 @@
     let settingsOpen = false;
     const settingsVisible = () => settingsOpen && settings.style.visibility !== 'hidden';
     let settingsFrame = 0;
+    let settingsPositionOverride;
+    let settingsDrag;
     let settingsObserver;
     const scheduleSettingsPosition = () => {
       if (!settingsOpen || settingsFrame) return;
@@ -129,6 +131,8 @@
       if (!settingsOpen) return;
       settingsOpen = false;
       stopFollowingSettings();
+      settingsPositionOverride = settingsDrag = null;
+      settings.classList.remove('is-dragging');
       settings.style.removeProperty('visibility');
       if (hasPopover) settings.hidePopover();
       settings.hidden = true;
@@ -140,6 +144,34 @@
       event.preventDefault();
       closeSettings();
     });
+    settings.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !event.target.closest('.widget-settings-header') || event.target.closest('button')) return;
+      event.preventDefault();
+      const box = settings.getBoundingClientRect();
+      settingsDrag = {
+        id: event.pointerId, startX: event.clientX, startY: event.clientY,
+        left: box.left, top: box.top, width: box.width, height: box.height
+      };
+      settings.setPointerCapture(event.pointerId);
+    });
+    settings.addEventListener('pointermove', event => {
+      if (settingsDrag?.id !== event.pointerId) return;
+      const dx = event.clientX - settingsDrag.startX, dy = event.clientY - settingsDrag.startY;
+      if (!settings.classList.contains('is-dragging') && Math.hypot(dx, dy) < 4) return;
+      settings.classList.add('is-dragging');
+      settingsPositionOverride = paintSettingsPosition({
+        left: settingsDrag.left + dx, top: settingsDrag.top + dy
+      }, settingsDrag);
+    });
+    const endSettingsDrag = event => {
+      if (settingsDrag?.id !== event.pointerId) return;
+      settingsDrag = null;
+      settings.classList.remove('is-dragging');
+    };
+    settings.addEventListener('pointerup', endSettingsDrag);
+    settings.addEventListener('pointercancel', endSettingsDrag);
+    settings.addEventListener('lostpointercapture', endSettingsDrag);
+
     tools.hidden = true;
     let editing = false;
     let selected = '';
@@ -723,6 +755,7 @@
         return control;
       }
       const heading = el('header', '', 'widget-settings-header');
+      heading.title = t('끌어서 설정창 이동', 'ドラッグして設定パネルを移動');
       const title = el('h3', titles[id]);
       title.id = settingsId;
       const close = button('×', closeSettings);
@@ -876,7 +909,19 @@
       return { left, top: toBelow <= toAbove ? maxTop : edge, scroll: 0 };
     }
 
+    function paintSettingsPosition(position, panel) {
+      const left = cap(position.left, 8, Math.max(8, document.documentElement.clientWidth - panel.width - 8));
+      const top = cap(position.top, 8, Math.max(8, window.innerHeight - panel.height - 8));
+      settings.style.setProperty('--widget-settings-x', left + 'px');
+      settings.style.setProperty('--widget-settings-y', top + 'px');
+      return { left, top };
+    }
+
     function placeSettings(makeRoom = false) {
+      if (settingsPositionOverride) {
+        if (!settingsDrag) settingsPositionOverride = paintSettingsPosition(settingsPositionOverride, settings.getBoundingClientRect());
+        return;
+      }
       const widget = sections[selected];
       if (!widget?.isConnected) return;
       const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
@@ -891,14 +936,17 @@
         up: page.scrollTop,
         down: Math.max(0, page.scrollHeight - viewport.height - page.scrollTop)
       } : null;
-      const position = settingsPosition(anchor, settings.getBoundingClientRect(), viewport, scrollRoom);
+      const panel = settings.getBoundingClientRect();
+      const position = settingsPosition(anchor, panel, viewport, scrollRoom);
       if (position.scroll) window.scrollBy({ top: position.scroll, behavior: 'instant' });
-      settings.style.setProperty('--widget-settings-x', position.left + 'px');
-      settings.style.setProperty('--widget-settings-y', position.top + 'px');
+      paintSettingsPosition(position, panel);
     }
 
     function showSettings(id) {
-      if (!settingsOpen || selected !== id) settingsPage = 'design';
+      if (!settingsOpen || selected !== id) {
+        settingsPage = 'design';
+        settingsPositionOverride = null;
+      }
       selected = id;
       renderSettings();
       if (!settingsOpen) {
