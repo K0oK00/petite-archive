@@ -84,8 +84,9 @@ body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-al
 }
 .widget-frame.widget-flying{
  position:fixed!important;inset:auto;z-index:2147483000;pointer-events:none;
- filter:drop-shadow(0 6px 14px #25182a2b);margin:0;will-change:transform
+ margin:0;will-change:transform
 }
+.widget-flying .archive-home-widget{box-shadow:0 6px 14px #25182a2b}
 .widget-lifted{opacity:0}
 .archive-home-widget[data-tone=custom]{background:color-mix(in srgb,var(--ui-surface,#fff) 77%,var(--widget-tint))}
 body #app .widget-toolbar .widget-edit-link{

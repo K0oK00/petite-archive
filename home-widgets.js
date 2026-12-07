@@ -397,7 +397,7 @@
         const active = gesture;
         gesture = null;
         clearTimeout(active.timer);
-        cancelAnimationFrame(active.paint);
+        clearTimeout(active.previewTimer);
         frame.classList.remove('widget-pressing');
         if (!active.ghost) return;
         const positions = drop && active.moved ? placeAt(active, event) : null;
@@ -469,6 +469,11 @@
           frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
           const ghostCard = ghost.querySelector('.archive-home-widget');
+          if (ghostCard) {
+            const bounds = card.getBoundingClientRect();
+            ghostCard.style.transformOrigin =
+              (active.x - bounds.left) + 'px ' + (active.y - bounds.top) + 'px';
+          }
           if (ghostCard?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             active.lift = springMotion(ghostCard, progress => scale(mix(.978, 1.035, progress)), liftSpring);
           }
@@ -497,21 +502,16 @@
         if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
         const active = gesture;
         active.moved = true;
-        active.point = { clientX: event.clientX, clientY: event.clientY };
-        if (active.paint) return;
-        active.paint = requestAnimationFrame(() => {
-          active.paint = 0;
-          if (gesture !== active) return;
-          const point = active.point;
-          const x = point.clientX - active.x, y = point.clientY - active.y;
-          active.drawnX = x;
-          active.drawnY = y;
-          active.ghost.style.transform = translate(x, y);
-          if (!active.lastLayout || Math.hypot(x - active.lastLayout.x, y - active.lastLayout.y) >= 8) {
-            active.lastLayout = { x, y };
-            placeAt(active, point);
-          }
-        });
+        active.drawnX = dx;
+        active.drawnY = dy;
+        active.ghost.style.transform = translate(dx, dy);
+
+        // Only reflow other widgets when the dragged card pauses over a spot.
+        clearTimeout(active.previewTimer);
+        const point = { clientX: event.clientX, clientY: event.clientY };
+        active.previewTimer = setTimeout(() => {
+          if (gesture === active) placeAt(active, point);
+        }, 110);
       };
       frame.addEventListener('pointermove', movePress);
       const touchEvent = (event, touch) => ({
@@ -549,7 +549,7 @@
         clearLanding();
         if (!gesture) return;
         clearTimeout(gesture.timer);
-        cancelAnimationFrame(gesture.paint);
+        clearTimeout(gesture.previewTimer);
         if (gesture.ghost) preview = null;
         gesture.ghost?.remove();
         gesture = null;
