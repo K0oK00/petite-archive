@@ -90,8 +90,17 @@
     const deck = el('div', '', 'widget-deck');
     const toolbar = el('div', '', 'widget-toolbar');
     const tools = el('div', '', 'widget-tools');
-    const settings = el('div', '', 'widget-settings');
-    tools.hidden = settings.hidden = true;
+    const settings = el('dialog', '', 'widget-settings');
+    const settingsId = 'petite-widget-settings-heading';
+    settings.setAttribute('aria-labelledby', settingsId);
+    settings.addEventListener('close', () => { selected = ''; });
+    settings.addEventListener('click', event => {
+      if (event.target !== settings) return;
+      const bounds = settings.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) settings.close();
+    });
+    tools.hidden = true;
     let editing = false;
     let selected = '';
     const edit = button(t('위젯 꾸미기', 'ウィジェットを編集'), () => {
@@ -166,7 +175,7 @@
     function styleCard(id, card) {
       const current = size(id);
       card.parentElement.style.setProperty('--widget-width', cap(current.width, 25, 100) + '%');
-      card.style.setProperty('--widget-height', current.height ? cap(current.height, 120, 680) + 'px' : 'auto');
+      card.style.setProperty('--widget-height', current.height ? cap(current.height, 64, 680) + 'px' : 'auto');
       card.dataset.tone = state.tones[id] || 'default';
       memoText.textContent = state.memo || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
@@ -203,8 +212,7 @@
 
     function renderSettings() {
       settings.replaceChildren();
-      settings.hidden = !selected;
-      if (settings.hidden) return;
+      if (!selected) return;
       const id = selected;
       const palette = [
         ['default', t('기본', '標準')], ['rose', t('로즈', 'ローズ')],
@@ -226,15 +234,25 @@
           state.sizes[id] = { ...size(id), [field]: Number(input.value) };
           styleCard(id, card);
         };
-        input.onchange = save;
+        input.onchange = () => {
+          if (field === 'height' && Number(input.value) > 0 && Number(input.value) < 64) {
+            input.value = value.textContent = '64';
+            state.sizes[id].height = 64;
+          }
+          save();
+        };
         control.append(input, value);
         return control;
       }
-      settings.append(el('strong', titles[id]),
-        button(t('닫기', '閉じる'), () => {
-          selected = ''; renderSettings();
-          deck.querySelector('[data-widget-id="' + id + '"] .widget-grip')?.focus();
-        }),
+      const heading = el('header', '', 'widget-settings-header');
+      const title = el('h3', titles[id]);
+      title.id = settingsId;
+      const close = button('×', () => settings.close());
+      close.setAttribute('aria-label', t('닫기', '閉じる'));
+      heading.append(title, close);
+      const fields = el('div', '', 'widget-settings-fields');
+      settings.append(heading, fields);
+      fields.append(
         choice(t('색', '色'), palette, state.tones[id] || 'default', value => {
           state.tones[id] = value; styleCard(id, card); save();
         }),
@@ -254,14 +272,22 @@
         input.value = state.memo;
         input.oninput = () => { state.memo = input.value; styleCard(id, card); save(); };
         label.append(input);
-        settings.append(label);
+        fields.append(label);
       }
     }
 
     function showSettings(id, selector = 'select') {
       selected = id;
       renderSettings();
-      settings.querySelector(selector)?.focus();
+      if (!settings.open) settings.showModal();
+      const target = sections[id].getBoundingClientRect();
+      const box = settings.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const height = document.documentElement.clientHeight;
+      const beside = target.right + box.width + 24 <= width ? target.right + 10 : target.left - box.width - 10;
+      settings.style.setProperty('--settings-left', cap(beside, 12, Math.max(12, width - box.width - 12)) + 'px');
+      settings.style.setProperty('--settings-top', cap(target.top, 12, Math.max(12, height - box.height - 12)) + 'px');
+      settings.querySelector(selector)?.focus({ preventScroll: true });
     }
 
     function bindQuickSettings(card, id) {
@@ -334,36 +360,38 @@
         }
         frame.append(card);
         if (account) {
-          let resized = false;
-          const resize = button('↘', () => { if (!resized) showSettings(id, 'input[type=range]'); });
-          resize.className = 'widget-resize';
-          resize.setAttribute('aria-label', titles[id] + ' · ' + t('크기 조절', 'サイズを変更'));
-          frame.append(resize);
-          pointer(resize, event => { resized = false; return {
-            x: event.clientX, y: event.clientY, width: size(id).width,
-            height: card.getBoundingClientRect().height, original: state.sizes[id], changed: false
-          }; }, (gesture, event) => {
-            const dx = event.clientX - gesture.x;
-            const dy = event.clientY - gesture.y;
-            if (!gesture.changed && Math.hypot(dx, dy) < 5) return;
-            gesture.changed = resized = true;
-            state.sizes[id] = {
-              width: cap(Math.round(gesture.width + dx * 100 / Math.max(1, deck.clientWidth)), 25, 100),
-              height: cap(Math.round(gesture.height + dy), 120, 680)
-            };
-            styleCard(id, card);
-          }, (gesture, _event, commit) => {
-            if (!gesture.changed) return;
-            if (!commit) {
-              if (gesture.original) state.sizes[id] = gesture.original;
-              else delete state.sizes[id];
+          for (const edge of ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) {
+            const edgeHandle = el('span', '', 'widget-edge widget-edge-' + edge);
+            edgeHandle.setAttribute('aria-hidden', 'true');
+            frame.append(edgeHandle);
+            const horizontal = edge.includes('w') ? -1 : edge.includes('e') ? 1 : 0;
+            const vertical = edge.includes('n') ? -1 : edge.includes('s') ? 1 : 0;
+            pointer(edgeHandle, event => {
+              const bounds = card.getBoundingClientRect();
+              return { x: event.clientX, y: event.clientY, width: frame.getBoundingClientRect().width,
+                height: bounds.height, original: state.sizes[id], changed: false };
+            }, (gesture, event) => {
+              const dx = event.clientX - gesture.x;
+              const dy = event.clientY - gesture.y;
+              if (!gesture.changed && Math.hypot(dx * horizontal, dy * vertical) < 4) return;
+              gesture.changed = true;
+              card.classList.add('is-resizing');
+              state.sizes[id] = {
+                width: horizontal ? cap(Math.round((gesture.width + dx * horizontal) * 100 / Math.max(1, deck.clientWidth)), 25, 100) : size(id).width,
+                height: vertical ? cap(Math.round(gesture.height + dy * vertical), 64, 680) : size(id).height
+              };
               styleCard(id, card);
-            } else {
-              save();
-              play(card, 'fade');
-            }
-            renderSettings();
-          });
+            }, (gesture, _event, commit) => {
+              card.classList.remove('is-resizing');
+              if (!gesture.changed) return;
+              if (commit) save();
+              else {
+                if (gesture.original) state.sizes[id] = gesture.original;
+                else delete state.sizes[id];
+                styleCard(id, card);
+              }
+            });
+          }
         }
         frame.dataset.widgetId = id;
         styleCard(id, card);

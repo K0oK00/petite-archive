@@ -11,35 +11,72 @@
 .archive-home-widget[data-tone=rose]{background:color-mix(in srgb,var(--ui-surface,#fff) 84%,#ec86a9)}
 .archive-home-widget[data-tone=mint]{background:color-mix(in srgb,var(--ui-surface,#fff) 84%,#76c6ab)}
 .archive-home-widget[data-tone=lavender]{background:color-mix(in srgb,var(--ui-surface,#fff) 84%,#ac92dc)}
-.widget-tools:not([hidden]),.widget-settings:not([hidden]){
+.widget-tools:not([hidden]){
  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
  margin:10px 0;padding:10px 12px;border:1px solid var(--petite-border);border-radius:10px
 }
-.widget-settings strong{flex-basis:100%}
 .widget-tools label,.widget-settings label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.83rem}
 .widget-choices{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 12px}
 .widget-choices legend{font-size:.78rem;margin-bottom:5px}
 .widget-choices input{accent-color:var(--ui-accent);width:auto!important;margin:0!important}
 .widget-card-controls{min-height:36px;flex-wrap:wrap}
 .widget-card-controls button,.widget-toolbar button,.widget-settings button{font-size:.8rem!important;min-height:32px}
-.widget-grip,.widget-resize{touch-action:none;user-select:none}
+.widget-grip,.widget-edge{touch-action:none;user-select:none}
 .widget-grip{cursor:grab}
-body #app .widget-frame .widget-resize{
- position:absolute;right:7px;bottom:3px;cursor:nwse-resize;
- background:var(--ui-surface,#fff)!important;border-color:var(--petite-border)!important;
- display:inline-grid;width:32px;place-items:center;
+.widget-frame.can-edit .archive-home-widget{padding-bottom:35px;touch-action:manipulation}
+.widget-card-controls:has(> :only-child){position:absolute;left:10px;bottom:4px;z-index:2;min-height:0}
+body #app .widget-card-controls:has(> :only-child) .widget-grip{opacity:.54}
+body #app .widget-card-controls:has(> :only-child) .widget-grip:is(:hover,:focus-visible){opacity:1}
+.widget-frame.can-edit{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.widget-frame.can-edit .archive-home-widget,.widget-edge{grid-area:2/1}
+.widget-frame.can-edit .widget-card-controls{grid-area:1/1}
+.widget-frame.can-edit .widget-card-controls:has(> :only-child){grid-area:2/1}
+.widget-edge{z-index:1;display:block;align-self:stretch;justify-self:stretch}
+.widget-edge-n,.widget-edge-s{margin-inline:17px;height:11px;cursor:ns-resize}
+.widget-edge-n{align-self:start}.widget-edge-s{align-self:end}
+.widget-edge-e,.widget-edge-w{margin-block:17px;width:11px;cursor:ew-resize}
+.widget-edge-e{justify-self:end}.widget-edge-w{justify-self:start}
+.widget-edge-ne,.widget-edge-se,.widget-edge-sw,.widget-edge-nw{width:18px;height:18px;z-index:2}
+.widget-edge-ne,.widget-edge-nw{align-self:start}
+.widget-edge-se,.widget-edge-sw{align-self:end}
+.widget-edge-ne,.widget-edge-se{justify-self:end}
+.widget-edge-nw,.widget-edge-sw{justify-self:start}
+.widget-edge-ne,.widget-edge-sw{cursor:nesw-resize}
+.widget-edge-nw,.widget-edge-se{cursor:nwse-resize}
+.archive-home-widget.is-resizing{outline:1px solid var(--ui-accent);outline-offset:-1px}
+body #app dialog.widget-settings{
+ position:fixed;inset:var(--settings-top,12px) auto auto var(--settings-left,12px);
+ box-sizing:border-box;width:min(18rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+ padding:14px 16px 16px;margin:0;border:1px solid var(--petite-border);border-radius:15px;
+ color:var(--ui-ink);background:var(--ui-surface,#fff);
+ box-shadow:0 12px 36px #21182b33;overflow:auto
 }
-.widget-frame.can-edit .archive-home-widget{padding-bottom:38px;touch-action:manipulation}
-.widget-card-controls:has(> :only-child){position:absolute;left:7px;bottom:3px;z-index:1;min-height:0}
-body #app .widget-card-controls:has(> :only-child) .widget-grip,
-body #app .widget-frame .widget-resize{opacity:.54}
-body #app .widget-card-controls:has(> :only-child) .widget-grip:is(:hover,:focus-visible),
-body #app .widget-frame .widget-resize:is(:hover,:focus-visible){opacity:1}
+body #app dialog.widget-settings::backdrop{background:#19132124}
+body #app dialog.widget-settings[open]{animation:widget-settings-in 160ms ease-out}
+@keyframes widget-settings-in{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+body #app .widget-settings-header{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ margin:0 0 10px;padding:0 0 8px;border:0;border-bottom:1px solid var(--petite-border);
+ background:transparent;text-align:start
+}
+body #app .widget-settings-header h3{font-size:1rem;margin:0}
+body #app .widget-settings-header button{min-width:32px;min-height:32px;margin:0;font-size:1.1rem!important;padding:0}
+.widget-settings-fields{display:grid;gap:9px}
+body #app .widget-settings-fields label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:7px;margin:0}
+body #app .widget-settings-fields label:has(output){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 2.2em}
+body #app .widget-settings-fields label:has(textarea){grid-template-columns:1fr}
+body #app .widget-settings-fields :is(select,textarea,input){min-width:0;width:100%;margin:0;font-size:.83rem}
+.widget-settings-fields output{text-align:right;font-variant-numeric:tabular-nums}
+body #app .widget-settings-fields>button{justify-self:start;margin:0}
+@media(max-width:600px){
+ body #app dialog.widget-settings{inset:auto 0 0;width:100%;max-width:none;max-height:75dvh;
+  padding:14px 18px calc(16px + env(safe-area-inset-bottom));border-radius:17px 17px 0 0}
+}
+@media(prefers-reduced-motion:reduce){body #app dialog.widget-settings[open]{animation:none}}
 .widget-dday{flex:none;color:var(--ui-accent);font-variant-numeric:tabular-nums}
 .widget-memo-text{white-space:pre-wrap;overflow-wrap:anywhere}
 body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-align:left;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
 @media(max-width:500px){
  .widget-deck{margin:0}
  .widget-frame{padding:0;min-width:min(100%,200px)}
- .widget-settings input[type=range]{max-width:130px}
 }
