@@ -97,7 +97,7 @@ function masterReaction(bot,text,history=[]){
  const out=(topic,early,adult,tense,late)=>({topic,replies:d?late:t?tense:g?adult:early});
  if(/미약|약물|독을먹|독이들|독에중독|중독|이상한약|정체불명의약|약을탄/.test(s)&&bot.incident!=='after')return {topic:'incidentCare',replies:['수련은 중단해라. 무엇을 먹었는지 확인해야겠다. 치료사를 부르마.','혼자 있지 마라. 치료사를 부르겠다.','지금은 원인을 확인하는 것이 먼저다. 치료를 받도록 해라.']};
  if(bot.incident==='after'&&/약물|미약|그날|어제일|그때일|사고|왜피|왜저를피/.test(s))return {topic:'incidentAfter',replies:['……몸 상태는 확인받았느냐. 그 외의 이야기는 지금 하지 않겠다.','치료는 끝났느냐. 다른 용건은 없나.','그 일에 대해서는 지금 이야기하고 싶지 않다.']};
- if(/안대|실명|눈이아|눈이왜|왼쪽눈|오른쪽눈|한쪽눈|눈을잃|눈을다|눈을고칠|시력을/.test(s)&&bot.eyeEvent==='after'){
+ if(/안대|실명|눈이아|눈이왜|왼쪽눈|오른쪽눈|한쪽눈|눈을잃|눈을다|눈을고칠|시력을|제눈|제오른쪽눈|눈은왜|눈이어떻게/.test(s)&&bot.eyeEvent==='after'){
   if(/아파|아프|통증|피가|시력|치료|고칠/.test(s))return {topic:'eyeCare',replies:['……치료사에게 확인받도록 해라.','무리해서 마법을 사용하지 마라. 상태부터 확인해.']};
   return {topic:'eyeAfter',replies:d||t?['그 이야기는 그만해.','……다른 용건은.']:['……그 질문에는 답할 수 없다.','지금은 그 이야기를 하고 싶지 않구나.']};
  }
