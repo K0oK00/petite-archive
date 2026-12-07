@@ -256,7 +256,7 @@
       ['ticket', t('티켓', 'チケット')], ['grid', t('모눈', '方眼紙')]
     ];
     const marks = [
-      ['rounded', t('둥근 사각형', '角丸')], ['pill', t('동그라미', '丸')],
+      ['rounded', t('둥글게', '角丸')], ['pill', t('원형', '丸')],
       ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')]
     ];
     const colorFields = {
@@ -865,20 +865,44 @@
         renderSettings();
         settings.querySelector('.widget-theme-random').focus();
       });
-      random.className = 'widget-theme-random';
-      appearanceGroup.append(previewCard, random,
-        choice(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain',
+      random.className = 'widget-theme-random widget-text-action';
+      function styleChoices(label, options, value, kind, update) {
+        const group = el('fieldset', '', 'widget-style-group');
+        group.append(el('legend', label));
+        const items = el('div', '', 'widget-style-options');
+        const buttons = [];
+        for (const [key, name] of options) {
+          const item = button('', () => {
+            update(key);
+            for (const control of buttons) {
+              control.setAttribute('aria-pressed', String(control === item));
+            }
+          });
+          item.className = 'widget-style-option';
+          item.setAttribute('aria-pressed', String(value === key));
+          const sample = el('span', '', 'widget-style-sample');
+          sample.dataset.sample = kind + '-' + key;
+          sample.setAttribute('aria-hidden', 'true');
+          item.append(sample, document.createTextNode(name));
+          buttons.push(item);
+          items.append(item);
+        }
+        group.append(items);
+        return group;
+      }
+      appearanceGroup.append(previewCard,
+        styleChoices(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain', 'card',
           design => updateAppearance({ design }))
       );
       if (id === 'calendar') appearanceGroup.append(
-        choice(t('날짜 표시 모양', '日付マークの形'), marks, appearance.mark || 'rounded',
+        styleChoices(t('날짜 표시 모양', '日付マークの形'), marks, appearance.mark || 'rounded', 'date',
           mark => updateAppearance({ mark }))
       );
       const colors = el('div', '', 'widget-color-fields');
       const datePickers = el('div', '', 'widget-color-fields');
       for (const key of ['background', 'text', 'accent', 'border', ...(id === 'calendar' ? calendarColors : [])]) {
         const [caption, fallback] = colorFields[key];
-        const label = el('label', caption);
+        const label = el('label', caption, 'widget-color-chip');
         const picker = el('input');
         picker.type = 'color';
         picker.value = appearance[key] || (key === 'background' && hex(state.tones[id]) ? state.tones[id] : fallback);
@@ -893,14 +917,18 @@
       }
       baseColors.append(colors);
       dateColors.append(datePickers);
-      appearanceGroup.append(button(t('디자인 초기화', 'デザインを戻す'), () => {
+      const resetDesign = button(t('초기화', '初期化'), () => {
         delete state.appearances[id];
         delete state.tones[id];
         styleCard(id, card);
         save();
         renderSettings();
         settings.querySelector('.widget-theme-random').focus();
-      }));
+      });
+      resetDesign.className = 'widget-text-action';
+      const themeActions = el('div', '', 'widget-theme-actions');
+      themeActions.append(random, resetDesign);
+      appearanceGroup.append(themeActions);
       const sizeGroup = el('div', '', 'widget-layout-settings');
       sizeGroup.append(
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
