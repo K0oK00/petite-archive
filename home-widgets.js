@@ -197,11 +197,13 @@
       random: t('랜덤 페어', 'ランダムペア'),
       clock:t('디지털 시계','デジタル時計'),today:t('오늘 날짜','今日の日付'),countdown:t('디데이','カウントダウン'),yearProgress:t('올해의 진행률','今年の進捗'),quote:t('문구·한마디','ひとこと')
     };
-    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{}, widgetMedia:{} };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{}, widgetMedia:{}, customWidgetFonts:[] };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
     }
+    const fontLibraryKey='petite-widget-font-library:'+account;
+    if(account)try{const shared=JSON.parse(localStorage.getItem(fontLibraryKey)||'[]');if(Array.isArray(shared))state.customWidgetFonts=shared}catch{}
     const typeOf = id => state.instances[id] || id;
     state.instances = Object.fromEntries(Object.entries(state.instances || {}).filter(([id,type])=>id.startsWith(type+':')&&ids.includes(type)));
     state.order = [...new Set([...state.order.filter(id => ids.includes(typeOf(id))), ...ids, ...Object.keys(state.instances)])];
@@ -505,22 +507,25 @@
     ];
     const designs = [
       ['plain', t('기본', '標準')], ['paper', t('종이', 'ペーパー')],
-      ['ticket', t('티켓', 'チケット')], ['grid', t('모눈', '方眼紙')]
+      ['ticket', t('티켓', 'チケット')], ['grid', t('모눈', '方眼紙')],['pill',t('말랑 캡슐','カプセル')],['double',t('이중 프레임','二重枠')],['stamp',t('우표','切手')],['glass',t('우윳빛 유리','ミルクガラス')],['linepaper',t('줄노트','罫線ノート')],['scallop',t('물결 테두리','波形')]
     ];
     const marks = [
       ['rounded', t('둥글게', '角丸')], ['pill', t('원형', '丸')],
-      ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')]
+      ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')],['heart',t('하트','ハート')],['star',t('별','星')],['underline',t('밑줄','下線')],['diamond',t('마름모','ひし形')]
     ];
     const calendarShapes = [
       ['classic', t('기본', '標準')], ['wall', t('벽걸이', '壁掛け')],
       ['desk', t('탁상', '卓上')], ['planner', t('플래너', '手帳')],
       ['postcard', t('엽서', '絵はがき')], ['sticker', t('스티커', 'シール')],
-      ['strip', t('필름', 'フィルム')], ['notebook', t('링노트', 'リングノート')]
+      ['strip', t('필름', 'フィルム')], ['notebook', t('링노트', 'リングノート')],['mini',t('미니 달력','ミニ')],['ribbon',t('리본 달력','リボン')],['weekly',t('요일 강조','曜日強調')],['polaroid',t('폴라로이드','ポラロイド')]
     ];
     const calendarFonts = [
       ['default', t('기본', '標準')], ['dodum', t('둥글', '丸ゴシック')],
-      ['gaegu', t('손글씨', '手書き')], ['mono', t('고정폭', '等幅')]
+      ['gaegu', t('손글씨', '手書き')], ['mono', t('고정폭', '等幅')],['pen',t('펜글씨','ペン文字')],['zen',t('일본 둥근 고딕','丸ゴシック')],['clean',t('깔끔한 고딕','ゴシック')],['round',t('말랑 숫자','丸い文字')],['outfit',t('모던 숫자','モダン数字')]
     ];
+    const widgetFontFamilies={dodum:'"Gowun Dodum",sans-serif',gaegu:'Gaegu,"Gowun Dodum",sans-serif',mono:'ui-monospace,monospace',pen:'"Nanum Pen Script","Gowun Dodum",sans-serif',zen:'"Zen Maru Gothic","Gowun Dodum",sans-serif',clean:'"Noto Sans KR",sans-serif',round:'ui-rounded,"Gowun Dodum",sans-serif',outfit:'Outfit,"Gowun Dodum",sans-serif'};
+    const widgetPatterns=[['none',t('없음','なし')],['dots',t('도트','ドット')],['gingham',t('체크','チェック')],['stripe',t('사선','斜線')],['grid',t('모눈','方眼')],['gradient',t('그라데이션','グラデーション')]];
+    const widgetDecorations=[['none',t('없음','なし')],['heart','♡'],['star','✦'],['ribbon','୨୧'],['flower','✿'],['sparkle','✧']];
     const calendarThemes = [
       { key: 'spring', name: t('봄 · 벚꽃 바람', '春 · 桜吹雪'), palette: 8, design: 'paper', mark: 'pill', font: 'gaegu', shape: 'postcard', illustrated: true },
       { key: 'summer', name: t('여름 · 햇살 들판', '夏 · 日差しの野原'), palette: 9, design: 'plain', mark: 'rounded', font: 'dodum', shape: 'classic', illustrated: true },
@@ -785,11 +790,49 @@
     const minimumWidth = 15;
     const minimumHeight = 44;
     const size = id => ({ width: 50, height: 0, ...state.sizes[id] });
+    function widgetFontName(id){return 'PetiteWidgetFont_'+id.replace(/[^a-zA-Z0-9]/g,'_')}
+    const loadedWidgetFonts=new Map();
+    async function loadWidgetFont(meta,blob){
+      if(loadedWidgetFonts.has(meta.id))return loadedWidgetFonts.get(meta.id);
+      const task=(async()=>{const bytes=await blob.arrayBuffer(),face=new FontFace(widgetFontName(meta.id),bytes);await face.load();document.fonts.add(face);return face})().catch(error=>{loadedWidgetFonts.delete(meta.id);throw error});
+      loadedWidgetFonts.set(meta.id,task);return task;
+    }
+    function fitMemo(id){
+      if(typeOf(id)!=='memo')return;
+      const card=sections[id],body=card?.querySelector('.widget-memo-text');
+      if(!body?.isConnected||!card.clientWidth)return;
+      const a=state.appearances[id]||{},p=getComputedStyle(card);
+      const width=Math.max(1,card.clientWidth-(parseFloat(p.paddingLeft)||0)-(parseFloat(p.paddingRight)||0));
+      const fixed=!!size(id).height;
+      const height=fixed?Math.max(1,card.clientHeight-(parseFloat(p.paddingTop)||0)-(parseFloat(p.paddingBottom)||0)-[...card.children].filter(x=>x!==body&&!x.hidden).reduce((n,x)=>{const q=getComputedStyle(x);return n+x.offsetHeight+(parseFloat(q.marginTop)||0)+(parseFloat(q.marginBottom)||0)},0)-8):Infinity;
+      let target=cap(Math.min(width*.065,fixed?height*.75:Infinity)*(Number(a.textScale)||100)/100,8,64);
+      body.style.fontSize=target+'px';
+      if(a.autoText!==false&&fixed&&body.scrollHeight>height){
+        let lo=8,hi=target;
+        for(let i=0;i<7;i++){const mid=(lo+hi)/2;body.style.fontSize=mid+'px';if(body.scrollHeight<=height)lo=mid;else hi=mid}
+        target=lo;
+      }
+      body.style.fontSize=target+'px';
+    }
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
       if (card === sections[id]) card.dataset.idleMotion = state.motion[id] || 'off';
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
+      card.dataset.widgetPattern=appearance.pattern||'none';
+      card.dataset.widgetDecoration=appearance.decoration||'none';
+      card.dataset.widgetAlign=appearance.align||'default';
+      card.dataset.widgetWeight=appearance.weight||'normal';
+      const family=appearance.font||'default';
+      const custom=family.startsWith('local:')?family.slice(6):null;
+      const font=custom?'"'+widgetFontName(custom)+'",var(--ui-font)':widgetFontFamilies[family];
+      if(font)card.style.setProperty('--widget-custom-font',font);else card.style.removeProperty('--widget-custom-font');
+      for(const [field,prop,min,max,unit] of [['radius','--widget-radius',0,40,'px'],['borderWidth','--widget-border-width',0,6,'px'],['padding','--widget-padding',2,28,'px'],['textScale','--widget-text-scale',50,200,'%'],['lineHeight','--widget-line-height',1,2.5,'']]){
+        if(Number.isFinite(appearance[field]))card.style.setProperty(prop,cap(appearance[field],min,max)+unit);else card.style.removeProperty(prop)
+      }
+      card.style.setProperty('--widget-font-factor',String(cap(Number(appearance.textScale)||100,50,200)/100));
+      card.dataset.widgetShadow=appearance.shadow||'default';
+      card.dataset.widgetBorder=appearance.borderStyle||'default';
       if (typeOf(id) === 'calendar') {
         card.dataset.calendarShape = appearance.calendarShape || 'classic';
         card.dataset.calendarFont = appearance.calendarFont || 'default';
@@ -815,7 +858,7 @@
       applyAppearance(id, card);
       paintTitle(id,card);paintLive(id);
       arrange();
-      if(typeOf(id)==='memo')card.querySelector('.widget-memo-text').textContent = (id==='memo'?state.memo:state.memos[id]) || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
+      if(typeOf(id)==='memo'){card.querySelector('.widget-memo-text').textContent=(id==='memo'?state.memo:state.memos[id])||t('아직 적어둔 메모가 없어.','メモはまだありません。');fitMemo(id)}
     }
 
     function move(id, target) {
@@ -1201,6 +1244,7 @@
     function arrange() {
       if (!deck.isConnected) return;
       for(const id of calendarPhotoStates.keys())fitCalendar(id);
+      for(const id of state.visible)fitMemo(id);
       const positions = preview?.positions || state.placements[layoutKey()];
       const cards = frames();
       const wasFree = deck.classList.contains('widget-free-layout');
@@ -1607,6 +1651,51 @@
         save();
       };
       applyAppearance(id, previewCard);
+      const detailPage=el('div','','widget-settings-page');
+      function detailChoice(label,key,options,fallback){detailPage.append(choice(label,options,appearance[key]??fallback,value=>{updateAppearance({[key]:value});fitMemo(id);fitCalendar(id)}))}
+      function detailRange(label,key,min,max,step,fallback){
+        const row=el('label',label),input=el('input'),value=el('span',String(appearance[key]??fallback));
+        Object.assign(input,{type:'range',min,max,step,value:appearance[key]??fallback});
+        input.oninput=()=>{value.textContent=input.value;updateAppearance({[key]:Number(input.value)});fitMemo(id);fitCalendar(id)};
+        row.append(input,value);detailPage.append(row);
+      }
+      detailChoice(t('배경 패턴','背景パターン'),'pattern',widgetPatterns,'none');
+      detailChoice(t('장식','飾り'),'decoration',widgetDecorations,'none');
+      detailChoice(t('테두리 스타일','枠線'), 'borderStyle',[['default',t('기본','標準')],['solid',t('실선','実線')],['dashed',t('점선','破線')],['dotted',t('도트','点線')],['double',t('이중선','二重線')],['none',t('없음','なし')]],'default');
+      detailChoice(t('그림자','影'),'shadow',[['default',t('기본','標準')],['none',t('없음','なし')],['soft',t('은은하게','柔らかい')],['lifted',t('입체','立体')]],'default');
+      detailRange(t('모서리 둥글기','角丸'), 'radius',0,40,1,9);
+      detailRange(t('테두리 두께','枠線の太さ'),'borderWidth',0,6,1,1);
+      detailRange(t('안쪽 여백','内側余白'),'padding',2,28,1,10);
+      pages.push(['details',t('세부 꾸미기','細部装飾'),detailPage]);
+      const fontPage=el('div','','widget-settings-page');
+      const fontSelect=el('select'),fontField=el('label',t('글씨체','フォント'));
+      function refreshFontList(){
+        fontSelect.replaceChildren();
+        for(const [value,label] of [...calendarFonts,...state.customWidgetFonts.map(f=>['local:'+f.id,f.name])]){const option=el('option',label);option.value=value;fontSelect.append(option)}
+        fontSelect.value=(state.appearances[id]||{}).font||'default';
+      }
+      fontSelect.onchange=()=>{updateAppearance({font:fontSelect.value});fitMemo(id);fitCalendar(id)};
+      fontField.append(fontSelect);fontPage.append(fontField);
+      const file=el('input');Object.assign(file,{type:'file',accept:'.ttf,.otf,.woff,.woff2',hidden:true});
+      const fontStatus=el('p','','widget-status');
+      const uploadFont=button(t('＋ 내 폰트 파일 추가','＋ フォントを追加'),()=>file.click());
+      file.onchange=async()=>{
+        const blob=file.files?.[0];file.value='';if(!blob)return;
+        if(!/\.(ttf|otf|woff2?)$/i.test(blob.name)||blob.size>15*1024*1024){fontStatus.textContent=t('15MB 이하의 TTF·OTF·WOFF 파일을 골라 줘.','15MB以下のフォントを選んでください。');return}
+        uploadFont.disabled=true;
+        try{const meta={id:crypto.randomUUID(),name:blob.name.replace(/\.[^.]+$/,'')};await loadWidgetFont(meta,blob);await calendarGifStore(fontLibraryKey+':'+meta.id,'put',blob);state.customWidgetFonts.push(meta);localStorage.setItem(fontLibraryKey,JSON.stringify(state.customWidgetFonts));updateAppearance({font:'local:'+meta.id});refreshFontList();fitMemo(id);fitCalendar(id);fontStatus.textContent=t('등록 완료','登録完了')}
+        catch{fontStatus.textContent=t('폰트를 읽거나 저장할 수 없어.','フォントを読み込めません。')}
+        finally{uploadFont.disabled=false}
+      };
+      fontPage.append(uploadFont,file,fontStatus);
+      const fontOptions=[['default',t('기본','標準')],['left',t('왼쪽','左')],['center',t('가운데','中央')],['right',t('오른쪽','右')]];
+      fontPage.append(choice(t('글씨 정렬','文字揃え'),fontOptions,appearance.align||'default',align=>updateAppearance({align})),choice(t('글씨 굵기','文字の太さ'),[['normal',t('기본','標準')],['bold',t('굵게','太字')]],appearance.weight||'normal',weight=>{updateAppearance({weight});fitMemo(id);fitCalendar(id)}));
+      const textSize=el('label',t('글씨 크기 (%)','文字サイズ (%)')),textSlider=el('input'),textValue=el('span',String(appearance.textScale||100));
+      Object.assign(textSlider,{type:'range',min:50,max:200,step:5,value:appearance.textScale||100});
+      textSlider.oninput=()=>{textValue.textContent=textSlider.value;updateAppearance({textScale:Number(textSlider.value)});fitMemo(id);fitCalendar(id)};textSize.append(textSlider,textValue);fontPage.append(textSize);
+      const line=el('label',t('줄 간격','行間')),lineSlider=el('input');Object.assign(lineSlider,{type:'range',min:1,max:2.5,step:.1,value:appearance.lineHeight||1.5});lineSlider.oninput=()=>{updateAppearance({lineHeight:Number(lineSlider.value)});fitMemo(id);fitCalendar(id)};line.append(lineSlider);fontPage.append(line);
+      if(typeOf(id)==='memo'){const row=el('label',t('메모 글씨 자동 맞춤','文字の自動調整')),check=el('input');check.type='checkbox';check.checked=appearance.autoText!==false;check.onchange=()=>{updateAppearance({autoText:check.checked});fitMemo(id)};row.prepend(check);fontPage.append(row)}
+      refreshFontList();pages.push(['font',t('글씨체','フォント'),fontPage]);
       const random = button(t('이 위젯 랜덤', 'このウィジェットをランダムに変更'), () => {
         applyPalette(nextPalette(), id, true);
         renderSettings();
@@ -2004,6 +2093,7 @@
     }
 
     draw();
+    if(account&&typeof indexedDB!=='undefined')for(const meta of state.customWidgetFonts)calendarGifStore(fontLibraryKey+':'+meta.id,'get').then(blob=>blob instanceof Blob?loadWidgetFont(meta,blob):null).then(()=>{if(wrap.isConnected)arrange()}).catch(()=>{});
     const liveTimer=setInterval(()=>{if(!wrap.isConnected)return;const now=new Date();for(const id of state.visible)paintLive(id,now)},1000);
     for (const id of state.visible) {
       if (sections[id]) play(sections[id], state.effects[id] || 'fade');
