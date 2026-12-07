@@ -52,6 +52,119 @@
 
   window.bindPetiteWidgetGesture = pointer;
 
+  let activeBannerWindow;
+  window.openPetiteBannerWindow = (anchor, titleText, content, onClose) => {
+    if (activeBannerWindow?.anchor === anchor) return activeBannerWindow;
+    activeBannerWindow?.close();
+    const panel = document.createElement('section');
+    panel.className = 'widget-settings banner-widget-settings';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', titleText);
+    const heading = document.createElement('header');
+    heading.className = 'widget-settings-header';
+    const title = document.createElement('h3');
+    title.textContent = titleText;
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'widget-settings-close';
+    closeButton.textContent = '×';
+    closeButton.setAttribute('aria-label', document.documentElement.lang === 'ja' ? '閉じる' : '닫기');
+    const grip = document.createElement('div');
+    grip.className = 'widget-settings-grip';
+    heading.append(title, closeButton);
+    content.classList.add('widget-settings-fields');
+    panel.append(grip, heading, content);
+    const popover = typeof panel.showPopover === 'function';
+    if (popover) panel.setAttribute('popover', 'manual');
+
+    let pinned, frame;
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    function position(left, top) {
+      const width = panel.offsetWidth, height = panel.offsetHeight;
+      const x = clamp(left, 8, document.documentElement.clientWidth - width - 8);
+      const y = clamp(top, 8, innerHeight - height - 8);
+      panel.style.setProperty('--widget-settings-x', x + 'px');
+      panel.style.setProperty('--widget-settings-y', y + 'px');
+      return { x, y };
+    }
+    function place() {
+      if (!anchor.isConnected || !anchor.getClientRects().length) return close();
+      if (pinned) { pinned = position(pinned.x, pinned.y); return; }
+      const rect = anchor.getBoundingClientRect();
+      const side = rect.right + panel.offsetWidth + 16 <= document.documentElement.clientWidth;
+      const below = rect.bottom + panel.offsetHeight + 12 <= innerHeight;
+      position(side ? rect.right + 8 : rect.right - panel.offsetWidth,
+        side ? rect.top : below ? rect.bottom + 8 : rect.top - panel.offsetHeight - 8);
+    }
+    function schedule() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; place(); });
+    }
+    function outside(event) {
+      if (panel.contains(event.target) || event.target.closest('dialog,[popover],button,input,select,textarea,a,label')) return;
+      close();
+    }
+    function escape(event) {
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      close();
+    }
+    function close() {
+      if (activeBannerWindow?.anchor !== anchor) return;
+      activeBannerWindow = null;
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+      observer.disconnect();
+      sizeObserver?.disconnect();
+      cancelAnimationFrame(frame);
+      panel.remove();
+      onClose();
+    }
+    function bind(handle, horizontal, vertical) {
+      pointer(handle, point => ({ x: point.clientX, y: point.clientY, box: panel.getBoundingClientRect() }),
+        (gesture, point) => {
+          const { box } = gesture;
+          const dx = point.clientX - gesture.x, dy = point.clientY - gesture.y;
+          if (horizontal) panel.style.setProperty('--widget-settings-width',
+            clamp(box.width + dx * horizontal, 168, document.documentElement.clientWidth - 16) + 'px');
+          if (vertical) panel.style.setProperty('--widget-settings-height',
+            clamp(box.height + dy * vertical, 104, innerHeight - 16) + 'px');
+          pinned = !horizontal && !vertical
+            ? position(box.left + dx, box.top + dy)
+            : position(horizontal < 0 ? box.right - panel.offsetWidth : box.left,
+              vertical < 0 ? box.bottom - panel.offsetHeight : box.top);
+        }, () => {});
+    }
+    bind(grip, 0, 0);
+    for (const [edge, x, y] of [['n',0,-1],['ne',1,-1],['e',1,0],['se',1,1],['s',0,1],['sw',-1,1],['w',-1,0],['nw',-1,-1]]) {
+      const handle = document.createElement('span');
+      handle.className = 'widget-settings-edge widget-settings-edge-' + edge;
+      handle.setAttribute('aria-hidden', 'true');
+      panel.append(handle);
+      bind(handle, x, y);
+    }
+    closeButton.onclick = close;
+    const observer = new MutationObserver(schedule);
+    observer.observe(anchor.parentElement, { attributes: true, attributeFilter: ['hidden','class'], childList: true });
+    observer.observe(document.querySelector('#app'), { attributes: true, attributeFilter: ['hidden'] });
+    const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    activeBannerWindow = { anchor, close };
+    document.querySelector('#app').append(panel);
+    if (popover) panel.showPopover();
+    sizeObserver?.observe(panel);
+    sizeObserver?.observe(anchor);
+    place();
+    if (!panel.isConnected) return null;
+    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    closeButton.focus({ preventScroll: true });
+    return activeBannerWindow;
+  };
+
   window.mountPetiteWidgets = (wrap, { calendar, recent, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {

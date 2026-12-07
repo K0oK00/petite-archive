@@ -1001,9 +1001,156 @@ function petiteDecorApply(raw,scope){
  if(scope==='home'){document.querySelector('main>header h1').textContent=d.title.trim()||'Petite Archive';$('subtitle').textContent=d.subtitle.trim()||'나만의 작은 이야기 보관함'}
  const surface=scope==='home'?$('landing'):$('detail').querySelector('.pair-summary');
  const valid=validArchiveImage(d.banner||'');surface.classList.toggle('petite-custom-banner',valid);archiveImageBg(surface,d.banner,'--petite-banner');
- const host=scope==='home'?$('landing'):$('detail');let banner=host.querySelector(':scope > .petite-hero-v35');if(!banner){banner=node('div','');banner.className='petite-hero-v35';host.prepend(banner)}banner.hidden=d.bannerVisible==='off';banner.style.setProperty('--hero-height',Math.max(80,Math.min(440,Number(d.bannerHeight)||180))+'px');archiveImageBg(banner,d.banner);banner.style.backgroundPosition=d.bannerPosition||'center';banner.replaceChildren();if(d.bannerTextVisible!=='off'){const t=node('div',d.bannerText||(scope==='home'?'Petite Archive':$('heading').textContent));t.className='hero-caption';banner.append(t)}if(d.dday){const n=Math.round((Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-Date.parse(d.dday+'T00:00:00Z'))/86400000);if(Number.isFinite(n)){const badge=node('span',(d.ddayName||'D-day')+' · D'+(n===0?'-DAY':n>0?'+'+n:String(n)));badge.className='hero-day';badge.dataset.align=d.ddayPosition||'right';banner.append(badge)}}
+ const host=scope==='home'?$('landing'):$('detail');let banner=host.querySelector(':scope > .petite-hero-v35');if(!banner){banner=node('div','');banner.className='petite-hero-v35';host.prepend(banner)}banner.hidden=d.bannerVisible==='off';
+ banner.style.setProperty('--hero-height',Math.max(80,Math.min(440,Number(d.bannerHeight)||180))+'px');
+ paintPetiteBanner(banner,d,scope);
 
  petiteWidgetsRender(host,banner,d,scope);
+}
+function paintPetiteBanner(banner,decor,scope,loadImage=true){
+ if(loadImage)archiveImageBg(banner,decor.banner);
+ banner.style.backgroundPosition=decor.bannerPosition||'center';
+ banner.dataset.bannerFit=decor.bannerFit==='contain'?'contain':'cover';
+ banner.dataset.bannerShape=['round','square','postcard'].includes(decor.bannerShape)?decor.bannerShape:'round';
+ banner.dataset.bannerCaption=['center','left','right'].includes(decor.bannerCaption)?decor.bannerCaption:'center';
+ banner.dataset.bannerTint=decor.bannerTint==='on'?'on':'off';
+ banner.style.setProperty('--banner-color',/^#[0-9a-f]{6}$/i.test(decor.bannerColor||'')?decor.bannerColor:'var(--ui-soft)');
+ banner.style.setProperty('--banner-text-color',/^#[0-9a-f]{6}$/i.test(decor.bannerTextColor||'')?decor.bannerTextColor:'');
+ banner.querySelectorAll(':scope > .hero-caption,:scope > .hero-day').forEach(child=>child.remove());
+ if(decor.bannerTextVisible!=='off'){
+  const caption=node('div',decor.bannerText||(scope==='home'?'Petite Archive':$('heading').textContent));
+  caption.className='hero-caption';banner.prepend(caption);
+ }
+ if(decor.dday){
+  const now=new Date();
+  const until=Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.parse(decor.dday+'T00:00:00Z'))/86400000);
+  if(Number.isFinite(until)){
+   const badge=node('span',(decor.ddayName||'D-day')+' · D'+(until===0?'-DAY':until>0?'+'+until:String(until)));
+   badge.className='hero-day';badge.dataset.align=decor.ddayPosition||'right';banner.append(badge);
+  }
+ }
+}
+function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
+ if(document.querySelector('.banner-widget-settings')?.dataset.bannerKey===key)return;
+ const owner=user?.id;
+ if(!owner||(scope==='pair'&&(pair?.id!==key||pair.owner_id!==owner)))return;
+ const saved=()=>scope==='home'?user?.user_metadata?.petite_home_decor:pair?.theme?.petiteDecor;
+ const initial={...decor,...saved()},draft={...initial};
+ const validOwner=()=>user?.id===owner&&(scope==='home'||pair?.id===key);
+ const ja=$('lang').value==='ja',t=(ko,jp)=>ja?jp:ko;
+ const body=node('div',''),tabs=node('div',''),actions=node('div','');
+ tabs.className='widget-settings-tabs';actions.className='widget-calendar-photo-actions';
+ const status=node('p','');status.setAttribute('role','status');
+ const panes={photo:node('div',''),design:node('div',''),text:node('div','')};
+ const controls={};
+ let closed=false,committed=false,busy=false,cropping=false,pendingPhoto=null,previewUrl;
+ function update(name,value){
+  draft[name]=value;
+  paintPetiteBanner(banner,draft,scope,name==='banner');
+ }
+ function field(group,name,label,value,choices){
+  const wrapper=node('label',label),input=document.createElement(choices?'select':'input');
+  if(choices)for(const [value,label] of choices){const option=node('option',label);option.value=value;input.append(option)}
+  if(name==='bannerColor'||name==='bannerTextColor')input.type='color';
+  if(name==='bannerText')input.maxLength=100;
+  if(name==='banner')input.placeholder='https://…';
+  input.value=value;
+  input.oninput=()=>update(name,input.value);
+  wrapper.append(input);group.append(wrapper);
+  return input;
+ }
+ function action(label,click){const button=node('button',label);button.type='button';button.onclick=click;return button}
+ function select(key){
+  for(const id of Object.keys(panes)){panes[id].hidden=id!==key;controls[id].setAttribute('aria-pressed',String(id===key))}
+ }
+ for(const [id,label] of [['photo',t('사진','写真')],['design',t('꾸미기','装飾')],['text',t('문구','文字')]]){
+  panes[id].className='widget-settings-page';
+  controls[id]=action(label,()=>select(id));tabs.append(controls[id]);
+ }
+ const image=field(panes.photo,'banner',t('사진 주소','画像URL'),draft.banner||'');
+ const file=document.createElement('input');
+ file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';file.hidden=true;
+ const choose=action(t('갤러리에서 선택','ギャラリーから選ぶ'),()=>file.click());
+ function releasePreview(){
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=undefined;pendingPhoto=null;
+ }
+ image.addEventListener('input',releasePreview);
+ file.onchange=async()=>{
+  const original=file.files[0];file.value='';
+  if(!original||cropping)return;
+  cropping=true;choose.disabled=true;save.disabled=true;
+  try{
+   const cropped=await window.cropArchivePhoto(original,{ja,ratio:decorPhotoRatio(host,layout,'banner',Number(draft.bannerHeight)||180)});
+   if(!cropped||closed||!validOwner())return;
+   releasePreview();
+   pendingPhoto=cropped;previewUrl=URL.createObjectURL(cropped);
+   privateImageRequests.delete(banner);
+   banner.style.backgroundImage='url('+JSON.stringify(previewUrl)+')';
+   status.textContent=t('저장하면 비공개 저장소에 올라가.','保存すると非公開ストレージにアップロードされます。');
+  }catch(error){status.textContent=error.message}
+  finally{cropping=false;choose.disabled=false;save.disabled=false}
+ };
+ const photoActions=node('div','');photoActions.className='widget-calendar-photo-actions';
+ photoActions.append(choose,action(t('사진 빼기','写真を外す'),()=>{image.value='';image.dispatchEvent(new Event('input'));}));
+ panes.photo.append(photoActions,file);
+ field(panes.photo,'bannerFit',t('사진 맞춤','画像の収め方'),draft.bannerFit||'cover',
+  [['cover',t('꽉 채우기','全体を覆う')],['contain',t('전체 보기','全体を表示')]]);
+ field(panes.photo,'bannerPosition',t('사진 위치','画像の位置'),draft.bannerPosition||'center',
+  [['center',t('가운데','中央')],['top',t('위','上')],['bottom',t('아래','下')]]);
+ field(panes.design,'bannerShape',t('배너 모서리','バナーの角'),draft.bannerShape||'round',
+  [['round',t('둥글게','角丸')],['square',t('네모','四角')],['postcard',t('엽서 테두리','絵はがきの枠')]]);
+ field(panes.design,'bannerColor',t('배경색','背景色'),draft.bannerColor||'#f2e8ee');
+ field(panes.design,'bannerTint',t('사진 위 어둡게','画像を暗くする'),draft.bannerTint||'off',
+  [['off',t('끄기','オフ')],['on',t('켜기','オン')]]);
+ field(panes.text,'bannerText',t('배너 문구','バナーの文字'),draft.bannerText||'');
+ field(panes.text,'bannerTextVisible',t('문구 표시','文字を表示'),draft.bannerTextVisible||'on',
+  [['on',t('켜기','オン')],['off',t('끄기','オフ')]]);
+ field(panes.text,'bannerCaption',t('문구 위치','文字の位置'),draft.bannerCaption||'center',
+  [['center',t('가운데','中央')],['left',t('왼쪽','左')],['right',t('오른쪽','右')]]);
+ field(panes.text,'bannerTextColor',t('글자색','文字色'),draft.bannerTextColor||'#30272d');
+ const save=action(t('저장','保存'),async()=>{
+  if(busy||cropping||!validOwner())return;
+  const value=image.value.trim();
+  if(!pendingPhoto&&value&&!privateImagePath(value)&&!/^https:\/\//i.test(value)){
+   status.textContent=t('HTTPS 사진 주소를 입력해 줘.','HTTPSの画像URLを入力してください。');return;
+  }
+  const patch={banner:value};
+  for(const name of ['bannerFit','bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor']){
+   if(draft[name]!==initial[name])patch[name]=draft[name];
+  }
+  busy=true;save.disabled=true;body.inert=true;status.textContent=t('저장 중…','保存中…');
+  try{
+   if(pendingPhoto)patch.banner=await uploadArchivePhoto(pendingPhoto,scope==='home'?'user/'+owner:'pair/'+key);
+   if(!validOwner())return;
+   const next={...saved(),...patch,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
+   if(scope==='home'){
+    const result=check(await db.auth.updateUser({data:{petite_home_decor:next}}));
+    if(user?.id===owner)user=result.user;
+   }else{
+    const theme={...pair.theme,petiteDecor:next};
+    const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());
+    if(validOwner())pair.theme=result.theme;
+   }
+   committed=true;
+   editor?.close();
+   if(validOwner()&&!host.hidden){
+    if(scope==='home')setupHomeDecor();
+    else setupPairDecor(pair);
+   }
+  }catch(error){
+   status.textContent=error.message||t('배너를 저장하지 못했어.','バナーを保存できませんでした。');
+   busy=false;save.disabled=false;body.inert=false;
+  }
+ });
+ actions.append(save,action(t('취소','キャンセル'),()=>editor?.close()));
+ body.append(tabs,...Object.values(panes),actions,status);
+ select('photo');
+ const editor=window.openPetiteBannerWindow?.(banner,t('배너 꾸미기','バナーの装飾'),body,()=>{
+  closed=true;releasePreview();
+  if(!committed&&validOwner()&&!host.hidden)paintPetiteBanner(banner,initial,scope);
+ });
+ if(editor&&!closed)document.querySelector('.banner-widget-settings').dataset.bannerKey=key;
 }
 const petiteWidgetDrafts={};
 function petiteWidgetsRender(host,banner,d,scope){
@@ -1016,9 +1163,30 @@ function petiteWidgetsRender(host,banner,d,scope){
  const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,.petite-hero-v35,.petite-photo-widget,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
  const apply=(w)=>{const v=layout[w.dataset.widgetId]||{};w.style.setProperty('--widget-order',Number.isFinite(v.order)?v.order:(w===banner?-100:scope==='pair'?-84:10));w.style.setProperty('--widget-width',Math.max(15,Math.min(100,Number(v.width)||100))+'%');w.style.setProperty('--widget-align',['flex-start','center','flex-end'].includes(v.align)?v.align:'center');w.style.setProperty('align-self',['flex-start','center','flex-end'].includes(v.align)?v.align:'center','important');w.style.setProperty('--widget-height',Number(v.height)>0?Math.max(44,Math.min(600,Number(v.height)))+'px':'');};
  async function persist(){if(scope==='home'){if(!user)return;const saved=user.user_metadata?.petite_home_decor||{};user=check(await db.auth.updateUser({data:{petite_home_decor:{...saved,widgetLayout:layout}}})).user}else{if(pair?.id!==key)return;const theme={...pair.theme,petiteDecor:{...pair.theme?.petiteDecor,widgetLayout:layout}};const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());if(pair?.id===key)pair.theme=result.theme}}
- banner.querySelectorAll('.petite-image-change-v44').forEach(el=>el.remove());
+ banner.querySelectorAll(':scope > :is(.petite-image-change-v44,.petite-widget-resize,#pairBannerOptions)').forEach(el=>el.remove());
  const imageEdit=node('button','');imageEdit.type='button';imageEdit.className='petite-image-change-v44';imageEdit.title='이미지 바꾸기 / 画像を変更';imageEdit.setAttribute('aria-label',imageEdit.title);imageEdit.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg>';
- imageEdit.onclick=()=>{const dlg=document.createElement('dialog');dlg.className='petite-banner-dialog-v44';const ja=$('lang').value==='ja';const title=node('h3',ja?'バナー画像を変更':'배너 이미지 바꾸기');const input=document.createElement('input');input.type='text';input.placeholder='갤러리에서 선택 또는 HTTPS 주소';input.value=validArchiveImage(d.banner)?d.banner:'';const help=node('p',ja?'掲載許可のある画像のHTTPS URLを入力してください。':'게시 허락을 받은 이미지의 HTTPS 주소를 넣어 주세요.');const actions=node('div','');actions.className='banner-dialog-actions';const save=node('button',ja?'適用':'적용');save.type='button';const remove=node('button',ja?'画像を削除':'이미지 제거');remove.type='button';const cancel=node('button',ja?'閉じる':'닫기');cancel.type='button';const error=node('p','');error.setAttribute('role','status');async function change(value){if(value&&!privateImagePath(value)&&!/^https:\/\//i.test(value)){error.textContent='HTTPS 이미지 주소를 입력해 주세요.';return}if(value&&!privateImagePath(value)){try{const u=new URL(value);if(u.protocol!=='https:')throw Error()}catch(_){error.textContent='올바른 이미지 주소를 입력해 주세요.';return}}save.disabled=remove.disabled=true;try{if(scope==='home'){if(!user)throw Error('로그인이 필요해요.');const saved=user.user_metadata?.petite_home_decor||{};const next={...saved,banner:value,widgetLayout:layout};user=check(await db.auth.updateUser({data:{petite_home_decor:next}})).user;setupHomeDecor()}else{if(pair?.id!==key)throw Error('페어가 변경됐어요.');const theme={...pair.theme,petiteDecor:{...pair.theme?.petiteDecor,banner:value,widgetLayout:layout}};const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());if(pair?.id===key){pair.theme=result.theme;if(!$('detail').hidden)setupPairDecor(pair)}}dlg.close()}catch(err){error.textContent=err.message||String(err);save.disabled=remove.disabled=false}}save.onclick=()=>change(input.value.trim());remove.onclick=()=>change('');cancel.onclick=()=>dlg.close();actions.append(save,remove,cancel);dlg.append(title,help,input,error,actions);galleryPicker(input,null,()=>scope==='home'?'user/'+user.id:'pair/'+key,()=>({ratio:decorPhotoRatio(host,layout,'banner',Number(d.bannerHeight)||180)}));document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.showModal()};
+ const canDecorate=!!user&&(scope==='home'||pair?.owner_id===user.id);
+ const openEditor=()=>openPetiteBannerEditor(host,banner,d,scope,key,layout);
+ imageEdit.onclick=openEditor;
+ banner.ondblclick=event=>{
+  if(canDecorate&&!event.target.closest('button'))openEditor();
+ };
+ let firstTap,touchStart;
+ banner.ontouchstart=event=>{
+  const touch=event.touches[0];
+  touchStart=canDecorate&&event.touches.length===1&&!event.target.closest('button')
+   ?{id:touch.identifier,x:touch.clientX,y:touch.clientY,time:performance.now()}:null;
+ };
+ banner.ontouchcancel=()=>{touchStart=firstTap=null};
+ banner.ontouchend=event=>{
+  const start=touchStart;touchStart=null;
+  const touch=[...event.changedTouches].find(item=>item.identifier===start?.id);
+  const now=performance.now();
+  if(!touch||now-start.time>260||Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>9){firstTap=null;return}
+  if(firstTap&&now-firstTap.time<380&&Math.hypot(touch.clientX-firstTap.x,touch.clientY-firstTap.y)<26){
+   firstTap=null;event.preventDefault();openEditor();
+  }else firstTap={time:now,x:touch.clientX,y:touch.clientY};
+ };
  if(scope==='home')banner.append(imageEdit);
  else{
   const tools=$('pairColorTools');
@@ -2377,9 +2545,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=34">
+<link rel="stylesheet" href="./home-widgets.css?v=35">
 <script src="./photo-crop.js?v=2"></script>
-<script src="./home-widgets.js?v=34"></script>
+<script src="./home-widgets.js?v=35"></script>
 <script>
 (()=>{
  let backdropPress;

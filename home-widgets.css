@@ -538,3 +538,21 @@ body #app .petite-widget-v39>:is(.resize-left,.resize-right){
 .widget-calendar-content > .widget-calendar-illustration{margin-bottom:7px}
 .widget-calendar-theme > .widget-calendar-illustration{aspect-ratio:5/2;border-radius:4px}
 .widget-theme-preview > .widget-calendar-illustration{margin-bottom:5px}
+
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-fit=contain]{background-size:contain!important}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-shape]{
+ background-color:var(--banner-color,var(--ui-soft))!important;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-shape=square]{border-radius:0!important}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-shape=postcard]{
+ border:5px double var(--ui-surface,#fff)!important;border-radius:4px!important;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on]{
+ box-shadow:inset 0 0 0 100vmax #261f2a47!important;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-caption=left] > .hero-caption{align-self:flex-start;margin-left:10px}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-caption=right] > .hero-caption{align-self:flex-end;margin-right:10px}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-caption] > .hero-caption{color:var(--banner-text-color,var(--ui-ink))!important}
+body #app .banner-widget-settings .gallery-pick-row{margin:0}
+body #app .banner-widget-settings .widget-settings-page > button{justify-self:start}
+body #app :is(#landing,#detail) > .petite-hero-v35{touch-action:manipulation}
