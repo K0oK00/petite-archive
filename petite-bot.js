@@ -39,7 +39,7 @@ function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));retur
 function botFor(){return state.bots.find(x=>x.id===(context?.role?'left':state.active))||state.bots[0]}
 function currentRoom(){return state.rooms.find(r=>r.id===state.activeRoom)||state.rooms[0]}
 function conversationKey(roomId,botId){return roomId==='main'?botId:roomId+':'+botId}
-function roomBot(bot,room){return {...bot,phase:room.phase||'early'}}
+function roomBot(bot,room){return {...bot,phase:room.phase||'early',eyeEvent:room.eyeEvent||'unspecified',incident:room.incident||'none'}}
 const replyTimers=new Map();
 let visibleChat=null;
 function replyDelay(text,speed='natural'){
@@ -95,6 +95,13 @@ function masterReaction(bot,text,history=[]){
  const s=normalize(text).replace(/\s/g,''),phase=bot.phase||'early',d=phase==='estranged',t=phase==='strained',g=phase==='grown';
  const prior=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'';
  const out=(topic,early,adult,tense,late)=>({topic,replies:d?late:t?tense:g?adult:early});
+ if(/미약|약물|독을먹|독이들|독에중독|중독|이상한약|정체불명의약|약을탄/.test(s)&&bot.incident!=='after')return {topic:'incidentCare',replies:['수련은 중단해라. 무엇을 먹었는지 확인해야겠다. 치료사를 부르마.','혼자 있지 마라. 치료사를 부르겠다.','지금은 원인을 확인하는 것이 먼저다. 치료를 받도록 해라.']};
+ if(bot.incident==='after'&&/약물|미약|그날|어제일|그때일|사고|왜피|왜저를피/.test(s))return {topic:'incidentAfter',replies:['……몸 상태는 확인받았느냐. 그 외의 이야기는 지금 하지 않겠다.','치료는 끝났느냐. 다른 용건은 없나.','그 일에 대해서는 지금 이야기하고 싶지 않다.']};
+ if(/안대|실명|눈이아|눈이왜|왼쪽눈|오른쪽눈|한쪽눈|눈을잃|눈을다|눈을고칠|시력을/.test(s)&&bot.eyeEvent==='after'){
+  if(/아파|아프|통증|피가|시력|치료|고칠/.test(s))return {topic:'eyeCare',replies:['……치료사에게 확인받도록 해라.','무리해서 마법을 사용하지 마라. 상태부터 확인해.']};
+  return {topic:'eyeAfter',replies:d||t?['그 이야기는 그만해.','……다른 용건은.']:['……그 질문에는 답할 수 없다.','지금은 그 이야기를 하고 싶지 않구나.']};
+ }
+ if(bot.eyeEvent==='before'&&/스승님.*안대|스승님.*눈|왼쪽눈|왜안대/.test(s))return {topic:'avoid',replies:['내 눈에 관해서는 더 묻지 마라.','오래된 일이다. 네 수련과는 관련이 없다.']};
  if(/정체|시간역행|미래의|과거의|같은사람|황자|황실|탑에갇/.test(s))return out('secret',['어디서 그런 이야기를 들었느냐.','그 질문은 네 공부와 무슨 관련이 있지.'],['그 이야기는 어디서 들었지.','근거도 없이 결론을 내리는 것은 좋지 않다.'],['그만해라.','네가 관여할 일이 아니다.'],['그 이야기는 하지 마라.','돌아가.']);
  if(/안대|실명|눈이아|눈이왜|왼쪽눈|오른쪽눈|한쪽눈|눈을잃|눈을다/.test(s))return out('avoid',['그만 묻거라.','지금은 그 이야기를 할 때가 아니다.'],['그 일은 더 묻지 마라.','그만하지.'],['그만하라고 했을 텐데.','다른 용건은.'],['그만해.','그 얘기는 하지 마라.']);
  if(/사과|죄송|잘못했|미안/.test(s))return out('apology',['무엇을 잘못했는지 알고 있느냐.','같은 실수를 반복하지 않으면 된다.'],['사과보다 그 원인을 확인하는 편이 낫겠군.','다음에는 주의해라.'],['그만해라.','됐으니 돌아가거라.'],['됐다.','그만해.']);
@@ -192,6 +199,10 @@ function respond(bot,text,history,notes,prev,mood){
  return {text:answer,intent,mood:nextMood};
 }
 const masterScene={
+ incidentCare:['A는 즉시 진행하던 일을 중단했다. 약물의 정체를 짐작하는 것보다 제자의 안전을 확인하는 일이 먼저였다.','A는 표정을 굳히고 치료사를 부르기로 했다. 지금은 추측만으로 판단할 때가 아니었다.'],
+ incidentAfter:['A는 잠시 입을 다물었다. 제대로 설명하지 못하는 자신의 태도를 자각하면서도 말을 잇지 못했다.','A는 시선을 돌렸다. 제자의 상태가 걱정된다는 사실과 자신이 대화를 피하고 있다는 사실이 모순되게 느껴졌다.'],
+ eyeCare:['A는 그 말에 잠시 굳었다. 제자의 상태를 확인해야 한다는 판단과 마주하고 싶지 않은 기억이 동시에 떠올랐다.'],
+ eyeAfter:['A는 제자의 안대로 향하던 시선을 거두었다. 자신이 저지른 일을 외면한다고 해서 없던 일이 될 수 없다는 것을 알고 있었다.','A는 한동안 대답하지 않았다. 돌이킬 수 없는 일을 저지른 자신에 대한 혐오가 침묵 뒤에 남았다.'],
  secret:['A는 질문을 듣는 순간 말을 멈췄다. 곧 평소와 같은 표정으로 시선을 들었다.','A는 그 질문에 곧바로 답하지 않았다. 무엇을 알고서 묻는 것인지 가늠하는 듯했다.'],
  avoid:['A는 잠시 시선을 비켰다. 더는 그 질문을 이어갈 생각이 없는 듯했다.','A는 입을 다문 채 잠깐 침묵했다. 이윽고 짧은 말이 떨어졌다.'],
  lesson:['A는 들은 말을 차례로 정리했다. 결론보다는 그에 이르기까지의 과정에 주의를 기울이는 듯했다.','A는 잠깐 생각을 멈추고 질문의 전제부터 검토했다.'],
@@ -241,7 +252,7 @@ function formatReply(bot,room,result,history=[]){
  const pick=arr=>choose(arr,last.split('\n')[0]);
  const scene=bot.role==='master'?(result.topic==='achievement'?masterAchievementScene[bot.phase||'early']:masterScene[result.topic]):null;
  const start=pick(scene||bank[result.intent]||bank.default),end=pick(bank.end),quote='「'+result.text+'」';
- if(mode==='dialogue'){if(bot.role==='master'&&['secret','avoid','achievement','conflict','distance'].includes(result.topic))return result.text;const follow=pick(bank.follow);return result.text+(['ask','upset','fallback','character'].includes(result.intent)&&!result.text.includes(follow)?'\n'+follow:'')}
+ if(mode==='dialogue'){if(bot.role==='master'&&['secret','avoid','achievement','conflict','distance','incidentCare','incidentAfter','eyeCare','eyeAfter'].includes(result.topic))return result.text;const follow=pick(bank.follow);return result.text+(['ask','upset','fallback','character'].includes(result.intent)&&!result.text.includes(follow)?'\n'+follow:'')}
  if(mode==='roleplay')return '('+start+')\n'+result.text;
  return start+'\n\n'+quote+'\n\n'+end;
 }
@@ -286,7 +297,12 @@ function render(mode='chat'){
  const nav=el('div','','petite-bot-nav'),sel=el('select');sel.setAttribute('aria-label','캐릭터 선택');for(const b of state.bots.filter(b=>!context?.role||b.id==='left')){const o=el('option',b.name);o.value=b.id;sel.append(o)}sel.value=bot?.id||'';sel.onchange=()=>{state.active=sel.value;save();render(mode)};if(context?.role){nav.append(el('span',context.role.botLabel+'  ↔  '+context.role.userLabel,'petite-bot-role'),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')))}else nav.append(sel,button('+',()=>{const b={id:'bot-'+Date.now(),name:'새 캐릭터',style:'cold',address:'',personality:'',rules:'',facts:'',examples:''};state.bots.push(b);state.active=b.id;save();render('edit')}),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')));dialog.append(nav);
  const rooms=el('div','','petite-bot-roombar'),roomSelect=el('select');roomSelect.setAttribute('aria-label','대화방 선택');for(const r of state.rooms){const o=el('option',r.name);o.value=r.id;roomSelect.append(o)}roomSelect.value=room.id;roomSelect.onchange=()=>{state.activeRoom=roomSelect.value;save();render(mode)};rooms.append(roomSelect,button('＋ 새 방',()=>{const id=globalThis.crypto?.randomUUID?.()||'room-'+Date.now();state.rooms.push({id,name:'새 대화방 '+state.rooms.length,phase:'early'});state.activeRoom=id;save();render('room')}),button('방 설정',()=>render(mode==='room'?'chat':'room')));dialog.append(rooms);
  if(!bot)return;
- if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of masterPhases){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l)}const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const speedLabel=el('label','답장 속도'),speed=el('select');for(const [k,v] of [['natural','자연스럽게'],['fast','빠르게'],['slow','느긋하게'],['instant','즉시']]){const o=el('option',v);o.value=k;speed.append(o)}speed.value=room.replySpeed||'natural';speed.onchange=()=>{room.replySpeed=speed.value;save()};speedLabel.append(speed);ed.append(speedLabel);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const key of Object.keys(state.pending))if(key.startsWith(room.id+':'))cancelReply(key);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
+ if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of masterPhases){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l);
+ function eventField(title,key,options){const l=el('label',title),s=el('select');for(const [v,name] of options){const o=el('option',name);o.value=v;s.append(o)}s.value=room[key]||options[0][0];s.onchange=()=>{room[key]=s.value;save()};l.append(s);ed.append(l)}
+ eventField('안대 사건 시점','eyeEvent',[['unspecified','기본 서사'],['before','사건 이전'],['after','사건 이후']]);
+ eventField('약물 사고 시점','incident',[['none','기본 서사'],['care','사고 발생 · 보호 및 치료'],['after','사고 이후 · 회피와 갈등']]);
+ ed.append(el('small','사건 시점은 방마다 독립적으로 설정되며 자동으로 발생하지 않아.'));
+ }const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const speedLabel=el('label','답장 속도'),speed=el('select');for(const [k,v] of [['natural','자연스럽게'],['fast','빠르게'],['slow','느긋하게'],['instant','즉시']]){const o=el('option',v);o.value=k;speed.append(o)}speed.value=room.replySpeed||'natural';speed.onchange=()=>{room.replySpeed=speed.value;save()};speedLabel.append(speed);ed.append(speedLabel);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const key of Object.keys(state.pending))if(key.startsWith(room.id+':'))cancelReply(key);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
  if(mode==='edit'){
  const ed=el('div','','petite-bot-editor');function field(name,key,tag='input',placeholder=''){const l=el('label',name),n=el(tag);n.value=bot[key]||'';n.placeholder=placeholder;n.oninput=()=>{bot[key]=n.value;save()};l.append(n);ed.append(l)}
  if(!context?.role)field('이름','name');field('상대 호칭','address');field('성격 메모 (참고용)','personality','textarea','예: 무심함, 장난을 잘 침');
