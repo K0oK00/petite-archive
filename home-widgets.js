@@ -1,5 +1,41 @@
 (() => {
   'use strict';
+  // One palette engine for cards, page palettes and particle colors.
+  const paletteHistory=new Map();
+  const randomBetween=(a,b)=>a+Math.random()*(b-a);
+  const hueOf=hex=>{const [r,g,b]=(hex.match(/[a-f0-9]{2}/gi)||['80','80','80']).slice(0,3).map(x=>parseInt(x,16)/255),m=Math.max(r,g,b),d=m-Math.min(r,g,b);return {h:d?((m===r?(g-b)/d:m===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360:0,s:m?d/m:0}};
+  function hslHex(h,s,l){h=(h%360+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;const a=s*Math.min(l,1-l);return '#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('')}
+  function inkFor(hex){const rgb=hex.slice(1).match(/../g).map(x=>{const n=parseInt(x,16)/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?'#16151a':'#ffffff'}
+  window.petiteRandomPalette=function(scope='general',seed='',count=3){
+    const fixed=/^#[0-9a-f]{6}$/i.test(seed),base=fixed?hueOf(seed):null,prev=paletteHistory.get(scope)||{};
+    // Pastel, high-chroma, muted, retro warm, cool glass, ink, jewel, monochrome.
+    const modes=[[24,48,94,98,36,50],[70,94,89,97,32,42],[15,35,88,95,29,44],[38,66,85,96,30,44],[36,67,91,98,30,43],[13,36,14,24,64,80],[54,86,17,31,64,82],[3,12,88,98,25,42]];
+    const choices=modes.map((_,i)=>i).filter(i=>i!==prev.mode&&(i!==7||!fixed||base.s<.25));
+    const mode=choices[Math.floor(Math.random()*choices.length)],m=modes[mode],dark=mode===5||mode===6;
+    let h=fixed?base.h+randomBetween(-19,19):randomBetween(0,360);
+    if(!fixed&&Number.isFinite(prev.h)&&Math.abs((h-prev.h+540)%360-180)<55)h+=110+randomBetween(0,85);
+    paletteHistory.set(scope,{mode,h});
+    const s=randomBetween(m[0],m[1]),offset=fixed?randomBetween(-24,24):[0,27,-35,60,145,180][Math.floor(Math.random()*6)],h2=h+offset;
+    const bg=hslHex(h,s*.48,randomBetween(m[2],m[3])),surface=hslHex(h2,s*.42,dark?randomBetween(23,34):randomBetween(96,99)),soft=hslHex(h2,s*.67,dark?randomBetween(29,42):randomBetween(73,88)),accent=hslHex(h,s,randomBetween(m[4],m[5])),text=dark?hslHex(h2,12,96):hslHex(h,Math.min(42,s),randomBetween(12,23)),border=hslHex(h2,s*.66,dark?randomBetween(35,48):randomBetween(64,85));
+    const card={background:bg,text,accent,border},dates={todayFill:soft,todayText:inkFor(soft),selectedFill:accent,selectedText:inkFor(accent),weekday:accent};
+    const effects=Array.from({length:Math.max(1,count)},(_,i)=>hslHex(h+(fixed?randomBetween(-24,24):i*offset+randomBetween(-16,16)),Math.max(9,s+randomBetween(-14,16)),dark?randomBetween(47,87):randomBetween(40,94)));
+    // Pair page stays legible with existing theme styles; dark looks remain available on widgets.
+    const pageBg=dark?hslHex(h,22,88):bg,pageSurface=dark?hslHex(h2,15,96):surface,pageAccent=dark?hslHex(h,s,36):accent;
+    return {card,dates,effects,page:[pageAccent,soft,pageBg,pageSurface,border],wheel:[accent,border,soft,bg,text]};
+  };
+  window.petiteRandomControls=function(scope,ja=false,onChange=null){
+    const root=document.createElement('div');root.className='petite-random-controls';
+    let saved={};try{saved=JSON.parse(localStorage.getItem('petite-random-pref:'+scope)||'{}')}catch{}
+    const select=document.createElement('select');select.setAttribute('aria-label',ja?'配色の範囲':'랜덤 색상 범위');
+    for(const [v,k,j] of [['all','전체 색상','すべての色'],['seed','기준 색상 지정','基準色を指定']]){const o=document.createElement('option');o.value=v;o.textContent=ja?j:k;select.append(o)}
+    select.value=saved.mode==='seed'?'seed':'all';
+    const color=document.createElement('input');color.type='color';color.value=/^#[0-9a-f]{6}$/i.test(saved.color||'')?saved.color:'#bc83ad';color.setAttribute('aria-label',ja?'基準色':'기준 색상');
+    const persist=()=>{color.hidden=select.value!=='seed';try{localStorage.setItem('petite-random-pref:'+scope,JSON.stringify({mode:select.value,color:color.value}))}catch{}onChange?.()};
+    select.onchange=persist;color.oninput=persist;color.onchange=persist;color.hidden=select.value!=='seed';root.append(select,color);
+    root.seed=()=>{try{const p=JSON.parse(localStorage.getItem('petite-random-pref:'+scope)||'{}');if(p.mode==='seed')return p.color||color.value;if(p.mode==='all')return ''}catch{}return select.value==='seed'?color.value:''};return root;
+  };
+  window.petiteRandomSeed=function(scope){try{const p=JSON.parse(localStorage.getItem('petite-random-pref:'+scope)||'{}');return p.mode==='seed'?p.color||'':''}catch{return ''}};
+
 
   function pointer(handle, begin, drag, end) {
     let active;
@@ -234,11 +270,11 @@
       const isDots=face==='matrix',digitW=isDots?26:32,colonW=12,H=isDots?36:56;
       let x=0;
       function shape(tag,attrs,on){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);n.setAttribute('fill','currentColor');n.setAttribute('opacity',on?'1':config.ghost===false?'0':'.10');svg.append(n)}
-      const polys={a:'7,2 25,2 28,5 25,8 7,8 4,5',b:'26,9 29,6 32,9 32,24 29,27 26,24',c:'26,32 29,29 32,32 32,47 29,50 26,47',d:'7,48 25,48 28,51 25,54 7,54 4,51',e:'0,32 3,29 6,32 6,47 3,50 0,47',f:'0,9 3,6 6,9 6,24 3,27 0,24',g:'7,25 25,25 28,28 25,31 7,31 4,28'};
+      const polys={a:'7,3 25,3 27,5 25,7 7,7 5,5',b:'27,9 29,7 31,9 31,24 29,26 27,24',c:'27,32 29,30 31,32 31,47 29,49 27,47',d:'7,49 25,49 27,51 25,53 7,53 5,51',e:'1,32 3,30 5,32 5,47 3,49 1,47',f:'1,9 3,7 5,9 5,24 3,26 1,24',g:'7,26 25,26 27,28 25,30 7,30 5,28'};
       for(const ch of time){
        if(ch===':'){for(const yy of [H*.36,H*.66])shape('circle',{cx:x+colonW/2,cy:yy,r:2.1},true);x+=colonW;continue}
        if(!/^\d$/.test(ch))continue;
-       if(isDots){matrixMap[Number(ch)].split('/').forEach((row,y)=>[...row].forEach((bit,j)=>shape('circle',{cx:x+2+j*5,cy:3+y*5,r:1.9},bit==='1')))}
+       if(isDots){matrixMap[Number(ch)].split('/').forEach((row,y)=>[...row].forEach((bit,j)=>shape('circle',{cx:x+2+j*5,cy:3+y*5,r:1.45},bit==='1')))}
        else for(const [k,points] of Object.entries(polys))shape('polygon',{points:points.split(' ').map(p=>{const [px,py]=p.split(',').map(Number);return (px+x)+','+py}).join(' ')},segmentMap[Number(ch)].includes(k));
        x+=digitW+5;
       }
@@ -268,6 +304,21 @@
       if(document.getElementById('petite-weather-art-v58'))return;
       const style=document.createElement('style');style.id='petite-weather-art-v58';style.textContent=`
 body #app #detail .pair-summary>#heading{display:none!important}
+body #app .widget-live-card[data-live-type=clock]{text-align:center!important}
+body #app .widget-live-card[data-live-type=clock]:not(:has(>.widget-common-photo:not([hidden]))){display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto minmax(min-content,1fr);align-items:center;justify-items:center;gap:3px!important}
+body #app .widget-live-card[data-live-type=clock]>h3{grid-row:1;align-self:end;margin:0!important;text-align:center!important;width:100%}
+body #app .widget-live-card[data-live-type=clock]>.widget-live-value{grid-row:2;align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;margin:0!important;text-align:center!important;line-height:1.1!important;font-weight:350!important;font-size:calc(clamp(10px,10.7cqi,60px) * var(--widget-font-factor,1));letter-spacing:0!important;font-variant-numeric:tabular-nums}
+body #app .widget-live-card[data-live-type=clock]>.widget-live-caption{grid-row:3;align-self:start;margin:0!important;text-align:center!important;width:100%}
+body #app .widget-live-card[data-live-type=clock][data-clock-font=stack]>.widget-live-value{font-size:calc(clamp(14px,16cqi,60px) * var(--widget-font-factor,1));flex-direction:column}
+body #app .widget-live-card[data-live-type=clock][data-clock-font=bold]>.widget-live-value{font-weight:650!important}
+body #app .widget-live-card[data-live-type=clock][data-clock-font=thin]>.widget-live-value{font-weight:300!important}
+body #app .widget-live-card[data-live-type=clock] .petite-clock-vector{width:90%;height:auto;max-height:94px;margin:auto}
+body #app .petite-clock-face-sample .widget-live-value{font-weight:350;text-align:center}
+body #app .petite-random-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+body #app .petite-random-controls select,.petite-random-controls select{width:auto!important;max-width:100%;min-width:0;font-size:12px!important;padding:5px 8px!important;margin:0!important}
+body #app .petite-random-controls input[type=color],.petite-random-controls input[type=color]{width:35px!important;height:32px!important;padding:2px!important;margin:0!important}
+.petite-random-controls input[hidden]{display:none!important}
+
 body #app #detail .pair-summary:has(>#pairCover:empty):not(:has(#pairStage img:not([hidden]))){display:none!important}
 body #app [data-live-type=weather] .widget-live-value{display:flex;align-items:center;justify-content:center;gap:.17em;white-space:nowrap;position:relative;z-index:2;line-height:1.1}
 body #app [data-live-type=weather] .petite-weather-icon{width:1.35em;height:1.35em;flex:0 0 auto;overflow:visible}
@@ -683,14 +734,15 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
     }
     function applyPalette(index, id, randomDesign = false, scope = 'all') {
       lastPalette = index;
+      const generated=index===-1?window.petiteRandomPalette('widgets',window.petiteRandomSeed('widgets')):null;
       const idsToColor = id ? [id] : state.order.filter(widget => state.visible.includes(widget));
       const pick = list => list[Math.floor(Math.random() * list.length)][0];
       idsToColor.forEach((widget, i) => {
-        const colors = paletteAppearance(index, i % 2);
+        const colors = index===-1?generated:paletteAppearance(index, i % 2);
         changeAppearance(widget, {
           ...(scope !== 'dates' && colors.card),
           ...(typeOf(widget) === 'calendar' && scope !== 'card' && colors.dates),
-          ...(randomDesign && { design: pick(designs), ...(typeOf(widget) === 'calendar' && { mark: pick(marks) }) })
+          ...(randomDesign && { design: pick(designs.filter(([v])=>v!==(state.appearances[widget]?.design||'plain'))), pattern:pick(widgetPatterns), ...(typeOf(widget) === 'calendar' && { mark: pick(marks),calendarShape:pick(calendarShapes) }) })
         });
         applyAppearance(widget, sections[widget]);
         play(sections[widget], 'fade');
@@ -852,8 +904,9 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
         }
         paletteBar.append(swatch);
       }
+      paletteBar.append(window.petiteRandomControls('widgets',ja));
       paletteBar.append(button(t('랜덤 추천', 'ランダム配色'), () => {
-        applyPalette(nextPalette(), null, true);
+        applyPalette(-1, null, true);
       }));
       const reset = button(t('배치 정돈', '配置を揃える'), () => {
         delete state.placements[layoutKey()];
@@ -1823,7 +1876,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
       if(typeOf(id)==='memo'){const row=el('label',t('메모 글씨 자동 맞춤','文字の自動調整')),check=el('input');check.type='checkbox';check.checked=appearance.autoText!==false;check.onchange=()=>{updateAppearance({autoText:check.checked});fitMemo(id)};row.prepend(check);fontPage.append(row)}
       refreshFontList();pages.push(['font',t('글씨체','フォント'),fontPage]);
       const random = button(t('이 위젯 랜덤', 'このウィジェットをランダムに変更'), () => {
-        applyPalette(nextPalette(), id, true);
+        applyPalette(-1, id, true);
         renderSettings();
         settings.querySelector('.widget-theme-random').focus();
       });
@@ -1887,7 +1940,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
       }
       function randomColors(scope) {
         const action = button(t('색만 랜덤', '色だけランダム'), () => {
-          applyPalette(nextPalette(), id, false, scope);
+          applyPalette(-1, id, false, scope);
           renderSettings();
           settings.querySelector('.widget-color-random[data-color-scope="' + scope + '"]').focus({ preventScroll: true });
         });
@@ -1895,8 +1948,8 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
         action.dataset.colorScope = scope;
         return action;
       }
-      baseColors.append(colors, randomColors('card'));
-      dateColors.append(datePickers, randomColors('dates'));
+      baseColors.append(colors,window.petiteRandomControls('widgets',ja), randomColors('card'));
+      dateColors.append(datePickers,window.petiteRandomControls('widgets',ja), randomColors('dates'));
       if (typeOf(id) === 'calendar') {
         const list = el('div', '', 'widget-calendar-themes');
         for (const theme of calendarThemes) {
@@ -1937,7 +1990,7 @@ body #app [data-live-type=weather]>:is(h3,.widget-live-caption,.petite-weather-c
       });
       resetDesign.className = 'widget-text-action';
       const themeActions = el('div', '', 'widget-theme-actions');
-      themeActions.append(random, resetDesign);
+      themeActions.append(window.petiteRandomControls('widgets',ja),random, resetDesign);
       appearanceGroup.append(themeActions);
       const sizeGroup = el('div', '', 'widget-layout-settings');
       sizeGroup.append(
