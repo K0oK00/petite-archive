@@ -3,7 +3,7 @@
 const $=(s,p=document)=>p.querySelector(s);
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;return b};
-const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}ㄱ-ㅎㅏ-ㅣ\s]/gu,'').replace(/\s+/g,' ').trim();
+const normalize=s=>String(s||'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}ㄱ-ㅎㅏ-ㅣ\s]/gu,'').replace(/\s+/g,' ').trim();
 const initial='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const vowels='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
 const tails=' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
@@ -46,7 +46,7 @@ function respond(bot,text,history,notes,prev,mood){
  if(best)return {text:choose(best.replies,prev),intent:'custom',mood};
  const remember=text.match(/^\s*(?:기억해|기억해줘|기억해 줘|메모해|覚えて)\s*[:：]?\s*(.+)$/);if(remember)return {text:bot.style==='formal'?'기록해 두겠습니다.':bot.style==='cold'?'적어 뒀어.':'좋아, 기억해 둘게.',intent:'save',note:remember[1].slice(0,250),mood};
  const askMemory=/기억.*(뭐|내용|해둔)|저장.*(뭐|내용)|기억 목록/.test(normalized);if(askMemory)return {text:notes.length?(bot.style==='formal'?'기록한 내용입니다.\n':'적어 둔 건 이거야.\n')+notes.map(x=>'· '+x).join('\n'):(bot.style==='formal'?'아직 기록한 내용이 없습니다.':'아직 적어 둔 건 없어.'),intent:'memory',mood};
- let intent='fallback',score=.69;for(const [name,words] of Object.entries(intents)){for(const word of words){const s=match(text,word)+(name==='affection'||name==='miss'||name==='tired'?.025:0);if(s>score){score=s;intent=name}}}
+ let intent='fallback',score=.69;for(const [name,words] of Object.entries(intents)){for(const word of words){const s=match(text,word)+((name==='affection'||name==='miss'||name==='tired') ? .025 : 0);if(s>score){score=s;intent=name}}}
  if(/^[ㅋㅎ]{2,}$/.test(normalized))intent='happy';
  if(/^(응|ㅇㅇ|넹|네|웅)$/.test(normalized))intent='agree';
  if(/^(아니|ㄴㄴ|아냐)$/.test(normalized))intent='deny';
