@@ -3,7 +3,7 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-  window.cropArchivePhoto = async (file, { ratio, round = false, ja = false, local = false } = {}) => {
+  window.cropArchivePhoto = async (file, { ratio, round = false, ja = false, local = false, preserveGif = false } = {}) => {
     const t = (ko, jp) => ja ? jp : ko;
     if (file.size > 10485760) throw Error(t('10MB 이하의 사진을 선택해 줘.', '10MB以下の写真を選んでください。'));
     const source = URL.createObjectURL(file);
@@ -53,6 +53,7 @@
         paddingLabel.className = 'archive-photo-crop-padding';
         const padding = element('input', '', paddingLabel);
         padding.type = 'checkbox';
+        paddingLabel.hidden = preserveGif;
         const zoom = slider(t('크기', 'サイズ'), 1, 4, 1);
         padding.onchange = () => {
           zoom.min = padding.checked ? 0.25 : 1;
@@ -111,12 +112,21 @@
         let result = null;
         if (file.type === 'image/gif' && !local) {
           const original = element('button', t('움직이는 원본 사용', 'アニメーションの原本を使用'), actions);
-          original.onclick = () => { result = file; dialog.close(); };
+          original.onclick = () => { result = preserveGif ? { file, crop: null } : file; dialog.close(); };
         }
         const apply = element('button', t('자르기 적용', '切り抜きを適用'), actions);
         apply.onclick = () => {
           apply.disabled = true;
           const box = crop();
+          if (preserveGif) {
+            result = { file, crop: {
+              x: box.left / image.naturalWidth, y: box.top / image.naturalHeight,
+              w: box.width / image.naturalWidth, h: box.height / image.naturalHeight,
+              ratio: frameRatio
+            } };
+            dialog.close();
+            return;
+          }
           const canvas = document.createElement('canvas');
           const scale = Math.min(1, (local ? 1200 : 2000) / Math.max(box.width, box.height));
           canvas.width = Math.max(1, Math.round(box.width * scale));

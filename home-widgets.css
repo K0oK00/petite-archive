@@ -600,13 +600,13 @@ body #app .petite-hero-v35 .banner-slide-nav button{
  color:inherit!important;border:0!important;font-size:17px;
 }
 
-body #app :is(#landing,#detail) > .petite-hero-v35 > img.banner-media{
+body #app :is(#landing,#detail) > .petite-hero-v35 > .banner-media-frame > img.banner-media{
  position:absolute!important;inset:0!important;z-index:0;display:block!important;
  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
  margin:0!important;padding:0!important;border:0!important;pointer-events:none;
  object-fit:contain!important;object-position:var(--banner-media-position,center)!important;
 }
-body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > img.banner-media{filter:brightness(.74)}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > .banner-media-frame > img.banner-media{filter:brightness(.74)}
 
 .banner-particles i{
  color:var(--effect-color);
@@ -684,8 +684,22 @@ body #app :is(#landing,#detail) > .petite-hero-v35:has(.petite-image-change-v44)
 }
 
 body #app :is(#landing,#detail) > .petite-hero-v35{isolation:isolate}
-body #app :is(#landing,#detail) > .petite-hero-v35:has(> .banner-media)::before{
+body #app :is(#landing,#detail) > .petite-hero-v35:has(> .banner-media-frame)::before{
  content:"";position:absolute;inset:-14px;z-index:-1;pointer-events:none;
  background:var(--banner-edge-fill,none) center/cover no-repeat;
  filter:blur(10px) saturate(.82) brightness(.83);
 }
+
+body #app :is(#landing,#detail) > .petite-hero-v35 > .banner-media-frame{
+ position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35 > .banner-media-frame.is-cropped{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ width:min(100cqw,calc(100cqh * var(--crop-ratio)));
+ height:min(100cqh,calc(100cqw / var(--crop-ratio)));
+}
+body #app :is(#landing,#detail) > .petite-hero-v35 > .banner-media-frame.is-cropped > img.banner-media{
+ inset:var(--crop-top) auto auto var(--crop-left)!important;
+ width:var(--crop-width)!important;height:var(--crop-height)!important;object-fit:fill!important;
+}
+.archive-photo-crop-controls .archive-photo-crop-padding[hidden]{display:none}
