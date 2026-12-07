@@ -1173,7 +1173,7 @@ function playBannerSlides(banner,decor){
   const seconds=Math.max(3,Math.min(30,Number(decor.bannerInterval)||6));
   state.timer=setInterval(()=>{
    if(!banner.isConnected||user?.id!==state.account){stopBannerRotation(banner);return}
-   if(!document.hidden&&banner.getClientRects().length)show((state.index+1)%slides.length);
+   if(!document.hidden&&!banner.classList.contains('petite-resizing-direct')&&banner.getClientRects().length)show((state.index+1)%slides.length);
   },seconds*1000);
  }
 }
@@ -1508,7 +1508,7 @@ function petiteSnapPhotoDimensions(dim,g){
  if(!Number.isFinite(ratio)||ratio<=0)return {...dim,snapped:false};
  const bx=g.borderX||0,by=g.borderY||0;
  const targetWidth=(dim.height-by)*ratio+bx,targetHeight=(dim.width-bx)/ratio+by;
- const tolerance=g.snapped?20:12;
+ const tolerance=g.snapped?42:26;
  const candidates=[];
  if(g.horizontal&&targetWidth>=g.available*.15&&targetWidth<=g.available&&Math.abs(targetWidth-dim.width)<=tolerance)candidates.push({width:targetWidth,height:dim.height,distance:Math.abs(targetWidth-dim.width)});
  if(g.vertical&&targetHeight>=44&&targetHeight<=600&&Math.abs(targetHeight-dim.height)<=tolerance)candidates.push({width:dim.width,height:targetHeight,distance:Math.abs(targetHeight-dim.height)});
@@ -1519,33 +1519,36 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
  w.petiteResizeCleanup?.();
  const controller=new AbortController(),signal=controller.signal,id=w.dataset.widgetId;
  let gesture=null;
+ function readPhotoRatio(){const media=w.querySelector('.banner-media'),frame=media?.parentElement;return frame?.classList.contains('is-cropped')?Number(frame.style.getPropertyValue('--crop-ratio')):media?.naturalWidth/media?.naturalHeight}
  function consume(e){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
  function begin(point,token){
   const rect=w.getBoundingClientRect(),direction=petiteResizeDirection(rect,point.clientX,point.clientY);
   if(!direction||point.target?.closest?.('button,input,select,textarea,a'))return false;
-  const style=getComputedStyle(host);
+  const style=getComputedStyle(host),widgetStyle=getComputedStyle(w);
   const available=Math.max(1,host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0));
   const original=layout[id];
-  const media=w.querySelector('.banner-media'),frame=media?.parentElement;
-  const photoRatio=frame?.classList.contains('is-cropped')?Number(frame.style.getPropertyValue('--crop-ratio')):media?.naturalWidth/media?.naturalHeight;
-  const borderX=(parseFloat(style.borderLeftWidth)||0)+(parseFloat(style.borderRightWidth)||0);
-  const borderY=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
+  const photoRatio=readPhotoRatio();
+  const borderX=(parseFloat(widgetStyle.borderLeftWidth)||0)+(parseFloat(widgetStyle.borderRightWidth)||0);
+  const borderY=(parseFloat(widgetStyle.borderTopWidth)||0)+(parseFloat(widgetStyle.borderBottomWidth)||0);
   gesture={...direction,token,x:point.clientX,y:point.clientY,width:rect.width,height:rect.height,available,original,changed:false,photoRatio,borderX,borderY,snapped:false};
-  w.classList.remove('widget-pressing');w.classList.add('widget-moving','petite-resizing-direct');
+  w.classList.remove('widget-pressing','petite-photo-snapped');w.classList.add('widget-moving','petite-resizing-direct');
   return true;
  }
  function move(point){
   const g=gesture;if(!g)return;
   if(Math.hypot((point.clientX-g.x)*g.horizontal,(point.clientY-g.y)*g.vertical)<2&&!g.changed)return;
+  if(!Number.isFinite(g.photoRatio)||g.photoRatio<=0)g.photoRatio=readPhotoRatio();
   const raw=petiteResizeDimensions(g,point.clientX,point.clientY),dim=petiteSnapPhotoDimensions(raw,g),next={...g.original};
+  if(dim.snapped&&!g.snapped&&navigator.vibrate)navigator.vibrate(12);
   g.snapped=dim.snapped;w.classList.toggle('petite-photo-snapped',dim.snapped);
-  if(g.horizontal)next.width=dim.width/g.available*100;
-  if(g.vertical)next.height=dim.height;
+  if(g.horizontal||dim.snapped)next.width=dim.width/g.available*100;
+  if(g.vertical||dim.snapped)next.height=dim.height;
   g.changed=true;layout[id]=next;apply(w);
  }
  function finish(commit){
   const g=gesture;if(!g)return;gesture=null;
-  w.classList.remove('widget-moving','petite-resizing-direct','petite-photo-snapped');
+  w.classList.remove('widget-moving','petite-resizing-direct');
+  if(commit&&g.snapped){setTimeout(()=>{if(!w.classList.contains('petite-resizing-direct'))w.classList.remove('petite-photo-snapped')},650)}else w.classList.remove('petite-photo-snapped');
   if(!g.changed)return;
   if(commit)persist().catch(err=>msg(err.message||String(err)));
   else{if(g.original)layout[id]=g.original;else delete layout[id];apply(w)}
@@ -3051,5 +3054,7 @@ body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize{display:n
 body #app #landing:not([hidden]),body #app #detail:not([hidden]):not(.story-focus){display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important}
 body #app :is(#landing,#detail)>.petite-widget-v39:not([hidden]){flex:0 0 auto!important;width:var(--widget-width,100%)!important;align-self:var(--widget-align,center)!important;max-height:none!important;min-height:0!important;box-sizing:border-box!important}
 </style><style id="petite-photo-ratio-snap-v46">
-body #app :is(#landing,#detail)>.petite-photo-snapped{outline:1px solid var(--ui-accent,#b58fa7)!important;outline-offset:-1px!important}
+body #app :is(#landing,#detail)>.petite-hero-v35.petite-photo-snapped{outline:2px solid var(--ui-accent,#b58fa7)!important;outline-offset:-2px!important;box-shadow:none!important}
+body #app :is(#landing,#detail)>.petite-hero-v35.petite-photo-snapped::after{content:'✓ 사진 비율 맞춤'!important;display:block!important;position:absolute!important;inset:auto auto 6px 50%!important;transform:translateX(-50%)!important;padding:4px 9px!important;border:0!important;border-radius:20px!important;background:#29232ad9!important;color:#fff!important;font:11px/1.4 system-ui!important;white-space:nowrap!important;z-index:30!important;pointer-events:none!important}
+html[lang=ja] body #app :is(#landing,#detail)>.petite-hero-v35.petite-photo-snapped::after{content:'✓ 比率ぴったり'!important}
 </style>
