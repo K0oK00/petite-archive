@@ -21,8 +21,8 @@
 .widget-choices input{accent-color:var(--ui-accent);width:auto!important;margin:0!important}
 .widget-card-controls{min-height:36px;flex-wrap:wrap}
 .widget-card-controls button,.widget-toolbar button,.widget-settings button{font-size:.8rem!important;min-height:32px}
-.widget-grip,.widget-title-grip,.widget-edge{touch-action:none;user-select:none}
-.widget-grip,.widget-title-grip{cursor:grab}
+.widget-grip,.widget-edge{touch-action:none;user-select:none}
+.widget-grip{cursor:grab}
 .widget-frame.can-edit .archive-home-widget{touch-action:manipulation}
 .widget-frame.can-edit{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .widget-frame.can-edit .archive-home-widget,.widget-edge{grid-area:2/1}
@@ -76,3 +76,30 @@ body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-al
  .widget-deck{margin:0}
  .widget-frame{padding:0;min-width:min(100%,200px)}
 }
+
+.widget-deck{position:relative}
+.widget-deck.widget-free-layout{height:var(--widget-deck-height,auto);display:block}
+.widget-free-layout>.widget-frame{
+ position:absolute;left:var(--widget-x,0px);top:var(--widget-y,0px);z-index:var(--widget-layer,1)
+}
+.widget-frame.widget-flying{
+ position:fixed!important;inset:auto;z-index:2147483000;pointer-events:none;
+ filter:drop-shadow(0 8px 12px #25182a40);margin:0
+}
+.widget-lifted{opacity:.26}
+.archive-home-widget[data-tone=custom]{background:color-mix(in srgb,var(--ui-surface,#fff) 77%,var(--widget-tint))}
+body #app .widget-toolbar .widget-edit-link{
+ background:transparent!important;color:inherit!important;border:0!important;box-shadow:none!important;
+ border-bottom:1px solid var(--petite-border)!important;border-radius:0!important;
+ padding:2px 0!important;min-height:27px;font:inherit!important;font-size:.75rem!important
+}
+body #app .widget-toolbar .widget-edit-link:is(:hover,:focus-visible){color:var(--ui-accent)!important}
+.widget-palette-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.widget-palette-bar>span{font-size:.82rem}
+body #app .widget-palette-swatch{
+ display:inline-flex;min-height:29px;align-items:center;gap:2px;
+ border:1px solid var(--petite-border)!important;padding:4px 5px!important;background:transparent!important;
+}
+.widget-palette-swatch span{width:7px;height:12px;border-radius:3px}
+body #app .widget-settings-fields input[type=color]{height:28px;padding:2px}
+.widget-frame.can-edit .archive-home-widget h3{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}

@@ -25,7 +25,7 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, position: 'after', memo: '' };
+    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, placements: {}, position: 'after', memo: '' };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -103,15 +103,34 @@
     tools.hidden = true;
     let editing = false;
     let selected = '';
-    const edit = button(t('위젯 꾸미기', 'ウィジェットを編集'), () => {
+    const edit = button(t('위젯 편집', 'ウィジェット編集'), () => {
       editing = !editing;
       tools.hidden = !editing;
-      edit.textContent = editing ? t('꾸미기 완료', '編集を完了') : t('위젯 꾸미기', 'ウィジェットを編集');
+      edit.textContent = editing ? t('완료', '完了') : t('위젯 편집', 'ウィジェット編集');
       edit.setAttribute('aria-expanded', String(editing));
       if (!editing) selected = '';
       draw();
     });
     edit.setAttribute('aria-expanded', 'false');
+    edit.className = 'widget-edit-link';
+    const palettes = [
+      [t('벚꽃', '桜'), ['#eaa7ba', '#f4c8b9', '#d6afe5', '#f9d6df']],
+      [t('정원', '庭'), ['#9fcbb6', '#bdd9a1', '#aed7d4', '#e7d8a3']],
+      [t('새벽', '夜明け'), ['#a5aadf', '#cdb1df', '#a4c8e1', '#dfbbd6']],
+      [t('살구', '杏'), ['#eeb59b', '#f0d097', '#dfab9e', '#ecd5b9']]
+    ];
+    let lastPalette = -1;
+    const hex = value => /^#[a-f0-9]{6}$/i.test(value || '');
+    function applyPalette(index) {
+      lastPalette = index;
+      const colors = palettes[index][1];
+      state.order.filter(id => state.visible.includes(id)).forEach((id, i) => {
+        state.tones[id] = colors[i % colors.length];
+        styleCard(id, sections[id]);
+        play(sections[id], 'fade');
+      });
+      save();
+    }
 
     function choice(label, options, current, update) {
       const field = el('label', label);
@@ -156,7 +175,30 @@
         label.append(checkbox, document.createTextNode(titles[id]));
         toggles.append(label);
       }
-      tools.append(toggles, placement);
+      const paletteBar = el('div', '', 'widget-palette-bar');
+      paletteBar.append(el('span', t('위젯 팔레트', '配色')));
+      for (const [index, [name, colors]] of palettes.entries()) {
+        const swatch = button('', () => applyPalette(index));
+        swatch.title = name;
+        swatch.setAttribute('aria-label', name);
+        swatch.className = 'widget-palette-swatch';
+        for (const color of colors) {
+          const dot = el('span');
+          dot.style.backgroundColor = color;
+          swatch.append(dot);
+        }
+        paletteBar.append(swatch);
+      }
+      paletteBar.append(button(t('랜덤 추천', 'ランダム配色'), () => {
+        const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
+        applyPalette(choices[Math.floor(Math.random() * choices.length)]);
+      }));
+      const reset = button(t('배치 정돈', '配置を揃える'), () => {
+        delete state.placements[layoutKey()];
+        save();
+        draw();
+      });
+      tools.append(toggles, placement, paletteBar, reset);
       toolbar.append(edit, status);
     }
     wrap.replaceChildren(toolbar, tools, settings, deck);
@@ -176,7 +218,10 @@
       const current = size(id);
       card.parentElement.style.setProperty('--widget-width', cap(current.width, 25, 100) + '%');
       card.style.setProperty('--widget-height', current.height ? cap(current.height, 64, 680) + 'px' : 'auto');
-      card.dataset.tone = state.tones[id] || 'default';
+      const tone = state.tones[id] || 'default';
+      card.dataset.tone = hex(tone) ? 'custom' : tone;
+      card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
+      arrange();
       memoText.textContent = state.memo || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
 
@@ -185,6 +230,10 @@
       const destination = state.order.indexOf(target);
       state.order = state.order.filter(widget => widget !== id);
       state.order.splice(destination, 0, id);
+      const positions = state.placements[layoutKey()];
+      if (positions?.[id] && positions[target]) {
+        [positions[id], positions[target]] = [positions[target], positions[id]];
+      }
       save();
       draw();
       play(sections[id].parentElement, 'float');
@@ -208,6 +257,123 @@
       }
       handle.onpointerup = event => finish(event, true);
       handle.onpointercancel = handle.onlostpointercapture = event => finish(event, false);
+    }
+
+    function layoutKey() {
+      return deck.clientWidth < 520 ? 'narrow' : 'wide';
+    }
+    const frames = () => [...deck.children];
+    function snapshot() {
+      const deckBounds = deck.getBoundingClientRect();
+      return Object.fromEntries(frames().map(frame => {
+        const rect = frame.getBoundingClientRect();
+        return [frame.dataset.widgetId, {
+          x: (rect.left - deckBounds.left) / Math.max(1, deckBounds.width),
+          y: rect.top - deckBounds.top
+        }];
+      }));
+    }
+    function arrange() {
+      if (!deck.isConnected) return;
+      const positions = state.placements[layoutKey()];
+      const width = deck.clientWidth;
+      deck.classList.toggle('widget-free-layout', Boolean(positions));
+      const cards = frames();
+      let bottom = 0;
+      for (const frame of cards) {
+        const spot = positions?.[frame.dataset.widgetId];
+        if (!spot) continue;
+        const x = cap(Math.round(spot.x * width), 0, Math.max(0, width - frame.offsetWidth));
+        const y = Math.max(0, spot.y);
+        frame.style.setProperty('--widget-x', x + 'px');
+        frame.style.setProperty('--widget-y', y + 'px');
+        frame.style.setProperty('--widget-layer', spot.layer || 1);
+        bottom = Math.max(bottom, y + frame.offsetHeight);
+      }
+      for (const frame of cards) {
+        if (positions && !positions[frame.dataset.widgetId]) {
+          frame.style.setProperty('--widget-x', '0px');
+          frame.style.setProperty('--widget-y', bottom + 'px');
+          frame.style.setProperty('--widget-layer', 1);
+          bottom += frame.offsetHeight + 8;
+        }
+      }
+      deck.style.setProperty('--widget-deck-height', positions ? Math.ceil(bottom) + 'px' : '');
+    }
+
+    function bindLongPress(frame, card, id) {
+      let gesture;
+      const finish = (event, drop) => {
+        if (gesture?.pointerId !== event.pointerId) return;
+        const active = gesture;
+        gesture = null;
+        clearTimeout(active.timer);
+        if (!active.ghost) return;
+        active.ghost.remove();
+        frame.classList.remove('widget-lifted');
+        if (!drop) return;
+        const area = deck.getBoundingClientRect();
+        const positions = { ...snapshot(), ...state.placements[layoutKey()] };
+        const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
+        const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(area.height + 180));
+        const layer = Math.max(0, ...Object.values(positions).map(spot => spot.layer || 0)) + 1;
+        positions[id] = { x: x / Math.max(1, area.width), y, layer };
+        state.placements[layoutKey()] = positions;
+        arrange();
+        save();
+        play(card, 'float');
+      };
+      frame.addEventListener('pointerdown', event => {
+        if (!card.contains(event.target)) return;
+        if (event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
+        if (gesture) clearTimeout(gesture.timer);
+        const box = frame.getBoundingClientRect();
+        const active = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+          width: box.width, grabX: event.clientX - box.left, grabY: event.clientY - box.top };
+        gesture = active;
+        active.timer = setTimeout(() => {
+          if (gesture !== active || !frame.isConnected) return;
+          try { frame.setPointerCapture(active.pointerId); }
+          catch { gesture = null; return; }
+          const ghost = frame.cloneNode(true);
+          ghost.removeAttribute('id');
+          ghost.querySelectorAll('[id]').forEach(item => item.removeAttribute('id'));
+          ghost.setAttribute('aria-hidden', 'true');
+          ghost.inert = true;
+          ghost.classList.add('widget-flying');
+          Object.assign(ghost.style, {
+            left: box.left + 'px', top: box.top + 'px', width: box.width + 'px'
+          });
+          wrap.append(ghost);
+          active.ghost = ghost;
+          frame.classList.add('widget-lifted');
+          ghost.querySelector('.archive-home-widget')?.animate?.(
+            [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }],
+            { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160, fill: 'forwards' }
+          );
+        }, 420);
+      });
+      frame.addEventListener('contextmenu', event => {
+        if (gesture && card.contains(event.target)) event.preventDefault();
+      });
+      frame.addEventListener('pointermove', event => {
+        if (gesture?.pointerId !== event.pointerId) return;
+        const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+        if (!gesture.ghost) {
+          if (Math.hypot(dx, dy) > 9) finish(event, false);
+          return;
+        }
+        gesture.ghost.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+      });
+      frame.addEventListener('pointerup', event => finish(event, true));
+      frame.addEventListener('pointercancel', event => finish(event, false));
+      frame.addEventListener('lostpointercapture', event => finish(event, false));
+      return () => {
+        if (!gesture) return;
+        clearTimeout(gesture.timer);
+        gesture.ghost?.remove();
+        gesture = null;
+      };
     }
 
     function renderSettings() {
@@ -253,7 +419,7 @@
       const fields = el('div', '', 'widget-settings-fields');
       settings.append(heading, fields);
       fields.append(
-        choice(t('색', '色'), palette, state.tones[id] || 'default', value => {
+        choice(t('색', '色'), palette, hex(state.tones[id]) ? 'default' : state.tones[id] || 'default', value => {
           state.tones[id] = value; styleCard(id, card); save();
         }),
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
@@ -265,6 +431,14 @@
           delete state.sizes[id]; styleCard(id, card); save(); renderSettings(); settings.querySelector('select').focus();
         })
       );
+      const custom = el('label', t('직접 고른 색', 'カスタムカラー'));
+      const picker = el('input');
+      picker.type = 'color';
+      picker.value = hex(state.tones[id]) ? state.tones[id] : '#eaa7ba';
+      picker.oninput = () => { state.tones[id] = picker.value; styleCard(id, card); };
+      picker.onchange = save;
+      custom.append(picker);
+      fields.append(custom);
       if (id === 'memo') {
         const label = el('label', t('메모 내용', 'メモの内容'));
         const input = el('textarea');
@@ -314,7 +488,13 @@
       };
     }
 
+    let cleanGestures = [];
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(arrange) : null;
+    observer?.observe(deck);
     function draw() {
+      cleanGestures.forEach(clean => clean());
+      cleanGestures = [];
+      for (const frame of frames()) observer?.unobserve(frame);
       deck.replaceChildren();
       const visible = state.order.filter(id => state.visible.includes(id));
       for (const [index, id] of visible.entries()) {
@@ -327,18 +507,12 @@
           let moved = false;
           const heading = card.querySelector('h3');
           const drag = editing ? button(t('이동', '移動'), () => { if (!moved) showSettings(id); }) : heading;
-          heading.classList.toggle('widget-title-grip', !editing);
-          if (editing) {
-            heading.onpointerdown = heading.onpointermove = heading.onpointerup = null;
-            heading.onpointercancel = heading.onlostpointercapture = null;
-          }
-          heading.removeAttribute('title');
           drag.title = t('끌어서 위젯 이동', 'ドラッグして移動');
           if (editing) {
             drag.setAttribute('aria-label', titles[id] + ' · ' + drag.title);
             drag.className = 'widget-grip';
           }
-          pointer(drag, event => { moved = false; return { x: event.clientX, y: event.clientY, target: null }; }, (gesture, event) => {
+          if (editing) pointer(drag, event => { moved = false; return { x: event.clientX, y: event.clientY, target: null }; }, (gesture, event) => {
             if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return;
             moved = true;
             const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.widget-frame');
@@ -407,7 +581,10 @@
         frame.dataset.widgetId = id;
         styleCard(id, card);
         deck.append(frame);
+        observer?.observe(frame);
+        if (account) cleanGestures.push(bindLongPress(frame, card, id));
       }
+      arrange();
       renderSettings();
     }
 
