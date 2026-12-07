@@ -1007,31 +1007,57 @@ function petiteDecorApply(raw,scope){
  petiteWidgetsRender(host,banner,d,scope);
 }
 const bannerRotations=new WeakMap();
-const bannerEffects=['none','hearts','rain','snow'];
+const bannerEffects={
+ none:{label:['없음','なし']},
+ hearts:{label:['하트 뿅뿅','ハート'],color:'#f9a2c7',glyph:'♥',count:10,speed:4},
+ rain:{label:['비','雨'],color:'#d7edff',count:18,speed:0.8},
+ snow:{label:['눈','雪'],color:'#f9fdff',count:18,speed:3.7},
+ blossom:{label:['벚꽃잎','桜の花びら'],color:'#f7b0ce',count:13,speed:4.6},
+ stars:{label:['별빛','星のきらめき'],color:'#ffe392',glyph:'✦',count:14,speed:2.8},
+ fireflies:{label:['반딧불','ホタル'],color:'#eaf398',count:12,speed:4.2},
+ bubbles:{label:['비눗방울','シャボン玉'],color:'#b6eafb',count:11,speed:4.5},
+ leaves:{label:['가을 낙엽','秋の落ち葉'],color:'#e99b62',count:12,speed:4.8},
+ confetti:{label:['색종이','紙吹雪'],color:'#d6a7f8',count:16,speed:3.3}
+};
+function bannerEffectOptions(slide){
+ const key=slide?.effect;
+ const effect=typeof key==='string'&&Object.hasOwn(bannerEffects,key)?key:'none';
+ const effectColor=/^#[a-f0-9]{6}$/i.test(slide?.effectColor||'')?slide.effectColor:undefined;
+ const effectSize=Number(slide?.effectSize);
+ return {effect,effectColor,effectSize:Number.isFinite(effectSize)?Math.max(50,Math.min(220,effectSize)):100};
+}
 function petiteBannerSlides(decor){
  const slides=Array.isArray(decor.bannerSlides)?decor.bannerSlides.slice(0,8).map(item=>({
-  url:typeof item?.url==='string'?item.url:'',effect:bannerEffects.includes(item?.effect)?item.effect:'none'
+  url:typeof item?.url==='string'?item.url:'',...bannerEffectOptions(item)
  })):[];
- if(decor.banner!=null&&slides[0]&&slides[0].url!==decor.banner)slides[0]={url:decor.banner,effect:slides[0].effect};
+ if(decor.banner!=null&&slides[0]&&slides[0].url!==decor.banner)slides[0]={...slides[0],url:decor.banner};
  if(!slides.length&&decor.banner)slides.push({url:decor.banner,effect:'none'});
  return slides.filter(item=>validArchiveImage(item.url));
 }
-function paintBannerEffect(banner,effect){
- const previous=banner.querySelector(':scope > .banner-particles');
- if(previous?.dataset.effect===effect)return;
- previous?.remove();
- if(!bannerEffects.includes(effect)||effect==='none')return;
- const layer=node('span','');layer.className='banner-particles';layer.dataset.effect=effect;
- layer.setAttribute('aria-hidden','true');
- for(let i=0;i<(effect==='hearts'?10:18);i++){
-  const particle=node('i',effect==='hearts'?'♥':'');
-  particle.style.setProperty('--particle-x',((i*61+8)%100)+'%');
-  particle.style.setProperty('--particle-delay',-(i*.71)+'s');
-  particle.style.setProperty('--particle-speed',(effect==='rain'?0.8+i%5*.13:3.7+i%5*.64)+'s');
-  particle.style.setProperty('--particle-scale',String(.65+i%4*.19));
-  layer.append(particle);
+function paintBannerEffect(banner,slide){
+ const {effect,effectColor,effectSize}=bannerEffectOptions(slide);
+ const preset=bannerEffects[effect];
+ let layer=banner.querySelector(':scope > .banner-particles');
+ if(layer?.dataset.effect!==effect){
+  layer?.remove();layer=null;
  }
- banner.prepend(layer);
+ if(effect==='none')return;
+ if(!layer){
+  layer=node('span','');layer.className='banner-particles';layer.dataset.effect=effect;
+  layer.setAttribute('aria-hidden','true');
+  for(let i=0;i<preset.count;i++){
+   const particle=node('i',preset.glyph||'');
+   particle.style.setProperty('--particle-x',((i*61+8)%100)+'%');
+   particle.style.setProperty('--particle-y',((i*37+11)%93)+'%');
+   particle.style.setProperty('--particle-delay',-(i*.71)+'s');
+   particle.style.setProperty('--particle-speed',(preset.speed+i%5*(effect==='rain'?.13:.64))+'s');
+   particle.style.setProperty('--particle-scale',String(.65+i%4*.19));
+   layer.append(particle);
+  }
+  banner.prepend(layer);
+ }
+ layer.style.setProperty('--effect-color',effectColor||preset.color);
+ layer.style.setProperty('--effect-size',String(effectSize/100));
 }
 function stopBannerRotation(banner){
  const state=bannerRotations.get(banner);
@@ -1067,7 +1093,7 @@ function playBannerSlides(banner,decor){
  bannerRotations.set(banner,state);
  async function show(index){
   const slide=slides[index];state.index=index;
-  if(!slide){showBannerMedia(banner,'');paintBannerEffect(banner,'none');return}
+  if(!slide){showBannerMedia(banner,'');paintBannerEffect(banner);return}
   try{
    if(!state.cache.has(slide.url))state.cache.set(slide.url,resolvePrivateImage(slide.url).then(url=>{
     if(url&&privateImagePath(slide.url)){
@@ -1080,14 +1106,14 @@ function playBannerSlides(banner,decor){
    if(!url)state.cache.delete(slide.url);
    if(bannerRotations.get(banner)!==state||state.account!==user?.id||state.index!==index)return;
    showBannerMedia(banner,url);
-   paintBannerEffect(banner,slide.effect);
+   paintBannerEffect(banner,slide);
    const number=banner.querySelector(':scope > .banner-slide-nav > span');
    if(number)number.textContent=(index+1)+' / '+slides.length;
   }catch{state.cache.delete(slide.url)}
  }
  banner.style.backgroundImage='none';
  showBannerMedia(banner,'');
- paintBannerEffect(banner,'none');
+ paintBannerEffect(banner);
  show(0);
  if(slides.length>1){
   const ja=$('lang').value==='ja';
@@ -1189,9 +1215,33 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  slideActions.append(addSlide,removeSlide);
  panes.photo.append(slideChoices,slideActions);
  const image=field(panes.photo,'banner',t('사진 주소','画像URL'),'');
- const effect=field(panes.photo,'effect',t('이 사진 효과','この写真の効果'),'none',[
-  ['none',t('없음','なし')],['hearts',t('하트 뿅뿅','ハート')],['rain',t('비','雨')],['snow',t('눈','雪')]
- ]);
+ const effect=field(panes.photo,'effect',t('이 사진 효과','この写真の効果'),'none',
+  Object.entries(bannerEffects).map(([key,preset])=>[key,t(...preset.label)]));
+ const effectControls=node('div','');effectControls.className='widget-settings-page';
+ const colorLabel=node('label',t('효과 색','効果の色'));
+ const effectColor=document.createElement('input');effectColor.type='color';colorLabel.append(effectColor);
+ const sizeLabel=node('label',t('효과 크기','効果のサイズ'));
+ const effectSize=document.createElement('input');
+ Object.assign(effectSize,{type:'range',min:50,max:220,step:5});
+ const effectSizeValue=node('output','100%');
+ sizeLabel.append(effectSize,effectSizeValue);
+ const resetEffect=action(t('색·크기 기본값','色とサイズを初期化'),()=>{
+  const slide=slides[selectedSlide];
+  delete slide.effectColor;delete slide.effectSize;
+  refreshEffect();
+ });
+ effectControls.append(colorLabel,sizeLabel,resetEffect);
+ panes.photo.append(effectControls);
+ function refreshEffect(){
+  const slide=slides[selectedSlide],options=bannerEffectOptions(slide);
+  effect.value=options.effect;
+  effectControls.hidden=options.effect==='none';
+  effectColor.value=options.effectColor||bannerEffects[options.effect].color||'#ffffff';
+  effectSize.value=String(options.effectSize);effectSizeValue.textContent=effectSize.value+'%';
+  paintBannerEffect(banner,slide);
+ }
+ effectColor.oninput=()=>{slides[selectedSlide].effectColor=effectColor.value;refreshEffect()};
+ effectSize.oninput=()=>{slides[selectedSlide].effectSize=Number(effectSize.value);refreshEffect()};
  const file=document.createElement('input');
  file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
  const gifFile=document.createElement('input');
@@ -1216,7 +1266,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
     else if(url){URL.revokeObjectURL(url);privateImageURLs.delete(url)}
    }).catch(()=>{});
   }
-  paintBannerEffect(banner,slide.effect);
+  paintBannerEffect(banner,slide);
  }
  function refreshSlide(){
   slideChoices.replaceChildren(...slides.map((slide,i)=>{
@@ -1225,7 +1275,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   }));
   slideChoices.value=String(selectedSlide);
   const slide=slides[selectedSlide];
-  image.value=slide.url;effect.value=slide.effect;
+  image.value=slide.url;refreshEffect();
   addSlide.disabled=slides.length>=8;
   removeSlide.disabled=slides.length===1&&!slide.url&&!slide.pending;
   paintSlide();
@@ -1235,7 +1285,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   const slide=slides[selectedSlide];releasePreview(slide);slide.url=image.value.trim();
   removeSlide.disabled=slides.length===1&&!slide.url;paintSlide();
  };
- effect.oninput=()=>{slides[selectedSlide].effect=effect.value;paintBannerEffect(banner,effect.value)};
+ effect.oninput=()=>{slides[selectedSlide].effect=effect.value;refreshEffect()};
  async function pickBannerFile(input,gifOnly=false){
   const original=input.files[0];input.value='';
   if(!original||cropping)return;
@@ -1303,7 +1353,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
      releasePreview(slide.source);
     }
    }
-   patch.bannerSlides=queued.filter(slide=>slide.url).map(({url,effect})=>({url,effect}));
+   patch.bannerSlides=queued.filter(slide=>slide.url).map(slide=>({url:slide.url,...bannerEffectOptions(slide)}));
    patch.banner=patch.bannerSlides[0]?.url||'';
    if(!validOwner())return;
    const next={...saved(),...patch,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
@@ -2726,7 +2776,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=37">
+<link rel="stylesheet" href="./home-widgets.css?v=38">
 <script src="./photo-crop.js?v=2"></script>
 <script src="./home-widgets.js?v=35"></script>
 <script>

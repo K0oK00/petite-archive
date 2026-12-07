@@ -609,3 +609,63 @@ body #app :is(#landing,#detail) > .petite-hero-v35 > img.banner-media{
 }
 body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-fit=contain] > img.banner-media{object-fit:contain!important}
 body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > img.banner-media{filter:brightness(.74)}
+
+.banner-particles i{
+ color:var(--effect-color);
+ --particle-size:calc(var(--effect-size,1) * var(--particle-scale,1));
+}
+.banner-particles[data-effect=rain] i{
+ width:calc(1.3px * var(--particle-size));height:calc(23px * var(--particle-size));
+ background:linear-gradient(transparent,var(--effect-color));
+}
+.banner-particles[data-effect=snow] i{
+ width:calc(5px * var(--effect-size,1));height:calc(5px * var(--effect-size,1));
+ background:var(--effect-color);box-shadow:0 0 5px var(--effect-color);
+}
+.banner-particles[data-effect=hearts] i{
+ font-size:calc(17px * var(--particle-size));color:var(--effect-color);
+ text-shadow:0 1px 5px color-mix(in srgb,var(--effect-color),#2d1b31 55%);
+}
+.banner-particles:is([data-effect=blossom],[data-effect=leaves],[data-effect=confetti]) i{
+ width:calc(11px * var(--particle-size));height:calc(7px * var(--particle-size));
+ border-radius:70% 22% 58% 40%;background:var(--effect-color);animation-name:petite-banner-drift;
+}
+.banner-particles[data-effect=leaves] i{
+ width:calc(13px * var(--particle-size));border-radius:90% 8% 90% 8%;
+ background:linear-gradient(165deg,var(--effect-color) 46%,#392f2a55 49% 55%,var(--effect-color) 58%);
+}
+.banner-particles[data-effect=confetti] i{
+ width:calc(5px * var(--particle-size));height:calc(9px * var(--particle-size));border-radius:1px;
+}
+.banner-particles[data-effect=confetti] i:nth-child(3n+2){background:color-mix(in srgb,var(--effect-color),#fff8c2 45%)}
+.banner-particles[data-effect=confetti] i:nth-child(3n){background:color-mix(in srgb,var(--effect-color),#97ddeb 45%)}
+.banner-particles:is([data-effect=stars],[data-effect=fireflies]) i{
+ top:var(--particle-y);font-style:normal;font-size:calc(15px * var(--particle-size));
+ text-shadow:0 0 6px var(--effect-color);animation-name:petite-banner-twinkle;
+}
+.banner-particles[data-effect=fireflies] i{
+ width:calc(5px * var(--particle-size));height:calc(5px * var(--particle-size));border-radius:50%;
+ background:var(--effect-color);box-shadow:0 0 10px var(--effect-color);
+}
+.banner-particles[data-effect=bubbles] i{
+ top:auto;bottom:-22%;width:calc(14px * var(--particle-size));aspect-ratio:1;border-radius:50%;
+ border:1px solid var(--effect-color);
+ background:radial-gradient(circle at 28% 27%,#fff9,transparent 35%);
+ box-shadow:inset 0 0 5px var(--effect-color);animation-name:petite-banner-bubble;
+}
+@keyframes petite-banner-drift{
+ 0%{top:-15%;opacity:0;transform:translateX(-10px) rotate(0)}
+ 20%{opacity:.9}
+ 52%{transform:translateX(24px) rotate(140deg)}
+ 100%{top:108%;opacity:.55;transform:translateX(-15px) rotate(300deg)}
+}
+@keyframes petite-banner-twinkle{
+ 0%,100%{opacity:0;transform:translate(-3px,7px) scale(.66)}
+ 48%{opacity:1;transform:translate(11px,-5px) scale(1.14)}
+}
+@keyframes petite-banner-bubble{
+ 0%{bottom:-22%;opacity:0;transform:translateX(0) scale(.8)}
+ 28%{opacity:.9}
+ 63%{transform:translateX(17px)}
+ 100%{bottom:111%;opacity:0;transform:translateX(-12px) scale(1.14)}
+}
