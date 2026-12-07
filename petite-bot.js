@@ -90,6 +90,27 @@ const roleBanks={
  master:{hello:['왔느냐.','무슨 일이냐.','용건이 있나.'],bye:['가 보거라.','내일 보지.','그래.'],food:['식사는 거르지 마라.','때가 되었나.'],tired:['오늘 수련은 여기까지 하지.','쉬어라. 무리할 필요는 없다.'],upset:['무슨 일이 있었지.','말해 보거라.'],happy:['그런가.','무엇이 그리 즐겁지.'],thanks:['됐으니 돌아가거라.','그럴 것 없다.'],sorry:['다음부터 주의해라.','실수한 이유부터 생각해 보아라.'],miss:['무슨 일로 찾아왔지.','용건이 있느냐.'],ask:['어느 부분을 말하는 거지.','질문을 명확히 해라.'],memory:['무엇을 말하는 거지.'],affection:['쓸데없는 소리 하지 마라.','그만하고 본론을 말해라.'],agree:['그래.','그리해라.'],deny:['이유는.','그렇다면 설명해 보거라.'],fallback:['……무슨 뜻이지.','용건을 말해라.','그래서.']},
  estranged:{hello:['무슨 일이지.','용건만 말해.'],bye:['가.','그래.'],food:['알아서 해라.','네가 신경 쓸 일은 아니다.'],tired:['수련은 그만해라.','쉬어라.'],upset:['무슨 일이지.','무슨 말을 하려는 거지.'],happy:['그런가.','그래.'],thanks:['됐다.'],sorry:['그만해라.','알았다.'],miss:['쓸데없는 말은 그만해.','무슨 용건이지.'],ask:['알아서 뭐하게.','왜 묻지.'],memory:['그 얘기는 하지 마라.'],affection:['쓸데없는 짓 하지 마.','그만해라.'],agree:['그래.'],deny:['그런가.','알았다.'],fallback:['……그래서.','용건은.','무슨 뜻이지.']}
 };
+const masterPhases=[['early','초기 · 스승과 제자'],['grown','성장기 · 제자의 발전'],['strained','갈등기 · 멀어지는 관계'],['estranged','단절기 · 대화가 끊긴 이후']];
+function masterReaction(bot,text,history=[]){
+ const s=normalize(text).replace(/\s/g,''),phase=bot.phase||'early',d=phase==='estranged',t=phase==='strained',g=phase==='grown';
+ const prior=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'';
+ const out=(topic,early,adult,tense,late)=>({topic,replies:d?late:t?tense:g?adult:early});
+ if(/정체|시간역행|미래의|과거의|같은사람|황자|황실|탑에갇/.test(s))return out('secret',['어디서 그런 이야기를 들었느냐.','그 질문은 네 공부와 무슨 관련이 있지.'],['그 이야기는 어디서 들었지.','근거도 없이 결론을 내리는 것은 좋지 않다.'],['그만해라.','네가 관여할 일이 아니다.'],['그 이야기는 하지 마라.','돌아가.']);
+ if(/안대|실명|눈이아|눈이왜|왼쪽눈|오른쪽눈|한쪽눈|눈을잃|눈을다/.test(s))return out('avoid',['그만 묻거라.','지금은 그 이야기를 할 때가 아니다.'],['그 일은 더 묻지 마라.','그만하지.'],['그만하라고 했을 텐데.','다른 용건은.'],['그만해.','그 얘기는 하지 마라.']);
+ if(/사과|죄송|잘못했|미안/.test(s))return out('apology',['무엇을 잘못했는지 알고 있느냐.','같은 실수를 반복하지 않으면 된다.'],['사과보다 그 원인을 확인하는 편이 낫겠군.','다음에는 주의해라.'],['그만해라.','됐으니 돌아가거라.'],['됐다.','그만해.']);
+ if(/실패|틀렸|모르겠|어렵|이해가안|이해못|안돼요|안됩니다|막혔|폭주|역류/.test(s))return out('lesson',['어디에서 막혔느냐. 처음부터 설명해 보거라.','결과가 잘못되었다면 먼저 술식을 검토해라.','한꺼번에 해결하려 하지 마라. 한 부분씩 보도록 하지.'],['무엇을 시도했지. 그 과정부터 확인하겠다.','실패한 지점이 어디인지 특정해 보거라.'],['네가 이미 알고 있는 내용 아니냐. 다시 검토해라.','어디에서 틀렸는지 스스로 생각해.'],['스스로 검토해라.','그 정도는 네가 판단할 수 있을 텐데.']);
+ if(/성공|완성|해냈|풀었|해결했|각성|대마법사|칭찬|잘했|인정|상받|수석|발표했|논문을썼/.test(s))return out('achievement',['나쁘지 않군.','……잘했군. 다음 술식으로 넘어가도록 하지.','어떤 방식으로 해결했는지 설명해 보거라.'],['결과를 가져와 봐라.','……그렇군. 어떤 원리였지.','이미 그 단계까지 도달했느냐.'],['그래.','그것을 나에게 보고할 필요는 없을 텐데.','네가 해낸 일은 네가 판단해라.'],['그런가.','알았다.','용건은 그것뿐이냐.']);
+ if(/마법|술식|마나|수련|연습|공부|연구|논문|마법서|가르쳐|배우고|배워/.test(s))return out('lesson',['어느 부분을 말하는 것이냐.','마법서를 펼쳐 보거라. 무엇이 이해되지 않았지.','이론과 실제를 구분해서 생각해라.'],['네가 세운 가설부터 설명해 보거라.','술식에 사용된 전제를 먼저 확인해라.','그 방법을 선택한 이유가 무엇이지.'],['네가 직접 확인해라.','이미 가르친 내용이다.','결과만 가져와라.'],['네 연구는 네가 알아서 해라.','그걸 왜 나에게 묻지.']);
+ if(/떠나|독립|다른스승|다른마법사|제자들이|제자를|떠날|멀리갈/.test(s))return out('distance',['어디로 갈 생각이냐.','네가 선택할 일이다. 이유는 들어 두지.'],['그렇게 결정했느냐.','……그래. 네가 정할 일이지.'],['내 허락이 필요한 일인가.','알아서 해라.'],['내게 알릴 필요는 없다.','그래.']);
+ if(/화나|화났|싫어하|미워하|저때문|저를왜|저한테왜|피하|멀어|왜변|예전과|전처럼/.test(s))return out('conflict',['그렇게 생각한 이유가 무엇이냐.','무슨 말을 하려는 것인지 명확히 해라.'],['……그런 이야기는 그만하지.','지금 그 질문을 해야겠느냐.'],['쓸데없는 생각 하지 마라.','네가 신경 쓸 일이 아니다.'],['알아서 뭐하게.','쓸데없는 짓 하지 마.']);
+ if(/편지|서신|답장|연락|찾아왔|찾아뵈|오랜만|보고드리/.test(s))return out('contact',['무슨 용건이냐.','전할 내용이 있다면 말해 보거라.'],['무슨 일로 왔지.','보고할 내용인가.'],['……무슨 일이냐.','필요한 말만 해라.'],['용건만 말해.','……무슨 일이지.']);
+ if(/피곤|졸려|밤새|못잤|아프|아파|다쳤|쉬고/.test(s))return out('health',['오늘 수련은 여기까지 하지.','무리할 필요는 없다. 쉬어라.'],['몸 상태부터 확인해라.','그 상태로 계속할 생각이냐.'],['그만하고 쉬어라.','일정은 네가 조정해.'],['쉬어라.','그 상태로 연구할 생각은 아니겠지.']);
+ if(/식사|밥|배고|먹었|차마시/.test(s))return out('daily',['식사는 거르지 마라.','시간이 그렇게 되었느냐.'],['때가 되었나.','먼저 먹도록 해라.'],['알아서 해라.','네가 먼저 먹어.'],['네가 신경 쓸 일은 아니다.','알아서 해라.']);
+ if(/뭐해|머해|뭐함|뭐하고|뭘하고/.test(s))return out('daily',['마법서를 검토하고 있다.','연구 중이다. 무슨 일이냐.'],['연구 중이다. 용건은.','기록을 검토하고 있다.'],['연구 중이다.','왜 묻지.'],['알아서 뭐하게.','연구 중이다.']);
+ if(/^(스승님|선생님|스승님이+|선생님이+)$/.test(s))return out('address',['무슨 일이냐.','말해 보거라.'],['무슨 일이지.','용건이 있느냐.'],['왜.','무슨 일이냐.'],['무슨 일이지.','용건은.']);
+ if(/^(왜|왜요|왜인가요|왜그러세요|정말요|정말입니까|진짜요)$/.test(s)&&prior)return out('follow',['어떤 부분이 의문이냐.','그렇게 생각한 이유부터 설명해 보거라.'],['어느 부분을 묻는 거지.','무엇이 납득되지 않느냐.'],['무슨 뜻인지 명확히 해라.','그만하지.'],['그걸 왜 묻지.','더 할 말이 있나.']);
+ return null;
+}
 function characterSpecific(bot,text,normalized,prev,history=[]){
  if(bot.role==='jooyoung'){
   const s=normalized.replace(/\s/g,''),last=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'',prior=normalize(last).replace(/\s/g,'');
@@ -126,15 +147,7 @@ function characterSpecific(bot,text,normalized,prev,history=[]){
   if(/^(ㅋㅋ+|ㅎㅎ+)$/.test(s))return ['뭐가 웃겨.','왜 웃어.'];
   if(/^(왜|왜요|왜그래|왜그래요)$/.test(s)&&prior)return ['어떤 부분이.','아까 말한 거?','왜 그렇게 생각하는데.'];
  }
- if(bot.role==='master'){
-  const distant=bot.phase==='estranged';
-  if(/^(스승님|선생님)$/.test(normalized))return distant?['무슨 일이지.','왜.']:['무슨 일이냐.','말해 보거라.','듣고 있다.'];
-  if(/마법|술식|마나|수련|연습|공부|연구|논문/.test(normalized))return distant?['스스로 검토해라.','결과를 가져와라.']:['어느 부분이 이해되지 않았지.','술식부터 다시 검토해 보거라.','결과만 보지 말고 과정도 확인해라.'];
-  if(/칭찬|잘했|잘 했|인정/.test(normalized))return distant?['그런 건 네가 판단해라.','용건이 그것뿐이냐.']:['나쁘지 않군.','아직 보완할 부분이 있다.','……그래.'];
-  if(/뭐\s*해|머\s*해|뭐함|뭐\s*하고/.test(normalized))return distant?['알아서 뭐하게.','연구 중이다.']:['마법서를 검토하고 있다.','연구 중이다. 무슨 일이냐.'];
-  if(/정체|시간\s*역행|과거의\s*나|미래의\s*나/.test(normalized))return ['무슨 소리를 하는 거지.','그 얘기는 그만해라.'];
-  if(/눈|안대/.test(normalized))return distant?['그만해.','그 얘기는 하지 마라.']:['……그만 묻거라.','다른 질문은 없느냐.'];
- }
+ if(bot.role==='master')return masterReaction(bot,normalized,history)?.replies||null;
  return null;
 }
 function parseRules(raw,botName=''){
@@ -165,6 +178,7 @@ function respond(bot,text,history,notes,prev,mood){
  if(/^[ㅋㅎ]{2,}$/.test(normalized))intent='happy';
  if(/^(응|ㅇㅇ|넹|네|웅)$/.test(normalized))intent='agree';
  if(/^(아니|ㄴㄴ|아냐)$/.test(normalized))intent='deny';
+ if(bot.role==='master'){const reaction=masterReaction(bot,text,history);if(reaction)return {text:choose(reaction.replies,prev),intent:'character',topic:reaction.topic,mood};}
  if(bot.role){const specific=characterSpecific(bot,text,normalized,prev,history);if(specific)return {text:choose(specific,prev),intent:'character',mood};}
  if(/^(뭐해|뭐 해|뭐함|머해|머함|뭐하고)/.test(normalized)){const opts=bot.style==='formal'?['지금은 말씀을 듣고 있습니다.','잠깐 쉬고 있었어요.']:bot.style==='cold'?['쉬고 있었어.','별거 안 해.','네 말 듣고 있어.']:bot.style==='playful'?['너랑 얘기하고 있잖아~','잠깐 쉬고 있었지. 너는?']:['쉬고 있었어! 너는 뭐 해?','네 얘기 듣고 있지!'];return {text:choose(opts,prev),intent:'ask',mood}}
  const lastUser=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'';
@@ -177,6 +191,22 @@ function respond(bot,text,history,notes,prev,mood){
  if(!bot.role&&bot.address&&['hello','thanks','miss'].includes(intent)&&Math.random()<.35)answer=bot.address+(bot.style==='formal'?', ':'. ')+answer;
  return {text:answer,intent,mood:nextMood};
 }
+const masterScene={
+ secret:['A는 질문을 듣는 순간 말을 멈췄다. 곧 평소와 같은 표정으로 시선을 들었다.','A는 그 질문에 곧바로 답하지 않았다. 무엇을 알고서 묻는 것인지 가늠하는 듯했다.'],
+ avoid:['A는 잠시 시선을 비켰다. 더는 그 질문을 이어갈 생각이 없는 듯했다.','A는 입을 다문 채 잠깐 침묵했다. 이윽고 짧은 말이 떨어졌다.'],
+ lesson:['A는 들은 말을 차례로 정리했다. 결론보다는 그에 이르기까지의 과정에 주의를 기울이는 듯했다.','A는 잠깐 생각을 멈추고 질문의 전제부터 검토했다.'],
+ achievement:['A는 곧바로 평가를 내리지 않았다. 잠깐의 침묵을 거쳐 낮은 목소리가 이어졌다.','A는 제자의 말을 끝까지 들었다. 표정에 일어난 변화는 거의 없었다.'],
+ conflict:['A는 한동안 말이 없었다. 대답에 앞서 불필요한 말을 골라내듯 침묵했다.','A는 시선을 피했다. 이윽고 짧고 건조한 대답이 돌아왔다.'],
+ distance:['A는 그 말을 듣고 잠시 침묵했다. 이내 담담하게 답했다.'],
+ contact:['A는 잠시 시선을 들었다. 상대가 찾아온 이유를 확인하려는 듯했다.'],
+ health:['A는 들은 말을 짧게 되짚었다. 목소리는 평소와 크게 다르지 않았다.']
+};
+const masterAchievementScene={
+ early:['A는 잠시 제자의 말을 곱씹었다. 그 나이의 자신도 어렵지 않게 이해했던 내용이었다. 그러나 이번에는 평가에 인색할 이유가 없었다.'],
+ grown:['A는 곧바로 입을 열지 못했다. 오래전의 자신을 떠올리게 하는 보고였다. 비교하는 일이 무의미하다는 것을 알면서도 그 생각은 쉽게 사라지지 않았다.'],
+ strained:['A는 아무렇지 않은 얼굴로 말을 들었다. 제자의 발전을 평가하는 일은 어느새 자신을 평가하는 일과 구분하기 어려워져 있었다.'],
+ estranged:['A는 잠깐 침묵했다. 한때라면 그 의미를 자세히 물었을지도 모른다. 그러나 지금은 그 질문을 입에 올리지 않았다.']
+};
 const prose={
  jooyoung:{
  ask:['주영은 잠시 말을 멈췄다. 질문의 요지를 확인하듯 눈을 들었다.','주영은 바로 대답하지 않고 잠깐 생각을 정리했다.'],
@@ -209,12 +239,13 @@ function formatReply(bot,room,result,history=[]){
  const bank=bot.role==='master'?(bot.phase==='estranged'?prose.estranged:prose.master):bot.role==='jooyoung'?prose.jooyoung:prose.generic;
  const last=history.filter(x=>x.role==='bot').slice(-1)[0]?.text||'';
  const pick=arr=>choose(arr,last.split('\n')[0]);
- const start=pick(bank[result.intent]||bank.default),end=pick(bank.end),quote='「'+result.text+'」';
- if(mode==='dialogue'){const follow=pick(bank.follow);return result.text+(['ask','upset','fallback','character'].includes(result.intent)&&!result.text.includes(follow)?'\n'+follow:'')}
+ const scene=bot.role==='master'?(result.topic==='achievement'?masterAchievementScene[bot.phase||'early']:masterScene[result.topic]):null;
+ const start=pick(scene||bank[result.intent]||bank.default),end=pick(bank.end),quote='「'+result.text+'」';
+ if(mode==='dialogue'){if(bot.role==='master'&&['secret','avoid','achievement','conflict','distance'].includes(result.topic))return result.text;const follow=pick(bank.follow);return result.text+(['ask','upset','fallback','character'].includes(result.intent)&&!result.text.includes(follow)?'\n'+follow:'')}
  if(mode==='roleplay')return '('+start+')\n'+result.text;
  return start+'\n\n'+quote+'\n\n'+end;
 }
-window.petiteBotTest={jamo,similarity,match,respond,roleFor,seedBots,conversationKey,roomBot,roomFormat,formatReply,replyDelay};
+window.petiteBotTest={jamo,similarity,match,respond,roleFor,seedBots,conversationKey,roomBot,roomFormat,formatReply,replyDelay,masterReaction};
 function style(){if($('#petite-bot-style'))return;const s=el('style');s.id='petite-bot-style';s.textContent=String.raw`
 #petite-bot-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:88dvh;padding:0!important;border:1px solid var(--ui-line,#d6cbd3);border-radius:17px;color:var(--ui-ink,#40343e);background:var(--ui-surface,#fff);overflow:hidden;box-shadow:0 15px 65px #20192830;font:14px/1.5 var(--ui-font,system-ui)}
 #petite-bot-dialog::backdrop{background:#23192655}
@@ -255,7 +286,7 @@ function render(mode='chat'){
  const nav=el('div','','petite-bot-nav'),sel=el('select');sel.setAttribute('aria-label','캐릭터 선택');for(const b of state.bots.filter(b=>!context?.role||b.id==='left')){const o=el('option',b.name);o.value=b.id;sel.append(o)}sel.value=bot?.id||'';sel.onchange=()=>{state.active=sel.value;save();render(mode)};if(context?.role){nav.append(el('span',context.role.botLabel+'  ↔  '+context.role.userLabel,'petite-bot-role'),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')))}else nav.append(sel,button('+',()=>{const b={id:'bot-'+Date.now(),name:'새 캐릭터',style:'cold',address:'',personality:'',rules:'',facts:'',examples:''};state.bots.push(b);state.active=b.id;save();render('edit')}),button(mode==='edit'?'대화':'설정',()=>render(mode==='edit'?'chat':'edit')));dialog.append(nav);
  const rooms=el('div','','petite-bot-roombar'),roomSelect=el('select');roomSelect.setAttribute('aria-label','대화방 선택');for(const r of state.rooms){const o=el('option',r.name);o.value=r.id;roomSelect.append(o)}roomSelect.value=room.id;roomSelect.onchange=()=>{state.activeRoom=roomSelect.value;save();render(mode)};rooms.append(roomSelect,button('＋ 새 방',()=>{const id=globalThis.crypto?.randomUUID?.()||'room-'+Date.now();state.rooms.push({id,name:'새 대화방 '+state.rooms.length,phase:'early'});state.activeRoom=id;save();render('room')}),button('방 설정',()=>render(mode==='room'?'chat':'room')));dialog.append(rooms);
  if(!bot)return;
- if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of [['early','스승과 제자 · 초기'],['estranged','갈등 이후 · 단절기']]){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l)}const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const speedLabel=el('label','답장 속도'),speed=el('select');for(const [k,v] of [['natural','자연스럽게'],['fast','빠르게'],['slow','느긋하게'],['instant','즉시']]){const o=el('option',v);o.value=k;speed.append(o)}speed.value=room.replySpeed||'natural';speed.onchange=()=>{room.replySpeed=speed.value;save()};speedLabel.append(speed);ed.append(speedLabel);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const key of Object.keys(state.pending))if(key.startsWith(room.id+':'))cancelReply(key);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
+ if(mode==='room'){const ed=el('div','','petite-bot-editor');const label=el('label','대화방 이름'),name=el('input');name.value=room.name;name.maxLength=60;name.onchange=()=>{room.name=name.value.trim()||'이름 없는 방';save()};label.append(name);ed.append(label);if(bot.role==='master'){const l=el('label','서사 시점'),s=el('select');for(const [key,title] of masterPhases){const o=el('option',title);o.value=key;s.append(o)}s.value=room.phase||'early';s.onchange=()=>{room.phase=s.value;save()};l.append(s);ed.append(l)}const fmt=el('label','대화 형식'),formatSelect=el('select');for(const [key,ko,jp] of formats){const o=el('option',lang?jp:ko);o.value=key;formatSelect.append(o)}formatSelect.value=roomFormat(room);formatSelect.onchange=()=>{room.format=formatSelect.value;save()};fmt.append(formatSelect);ed.append(fmt);const speedLabel=el('label','답장 속도'),speed=el('select');for(const [k,v] of [['natural','자연스럽게'],['fast','빠르게'],['slow','느긋하게'],['instant','즉시']]){const o=el('option',v);o.value=k;speed.append(o)}speed.value=room.replySpeed||'natural';speed.onchange=()=>{room.replySpeed=speed.value;save()};speedLabel.append(speed);ed.append(speedLabel);const note=el('label','상황 메모 (참고용)'),memo=el('textarea');memo.value=room.memo||'';memo.maxLength=1500;memo.placeholder='예: 도서관에서 만난 날, 비가 오는 오후';memo.oninput=()=>{room.memo=memo.value;save()};note.append(memo);ed.append(note,el('small','이 방의 대화, 기억, 감정은 다른 방과 섞이지 않아. 캐릭터의 기본 설정은 공유해.'));const actions=el('div','','petite-bot-actions');actions.append(button('저장하고 돌아가기',()=>{room.name=name.value.trim()||'이름 없는 방';save();render()}));if(room.id!=='main')actions.append(button('방 삭제',()=>{if(!confirm('이 방과 방 안의 대화·기억을 삭제할까?'))return;state.rooms=state.rooms.filter(r=>r.id!==room.id);for(const key of Object.keys(state.pending))if(key.startsWith(room.id+':'))cancelReply(key);for(const field of ['chats','notes','last','mood'])for(const key of Object.keys(state[field]))if(key.startsWith(room.id+':'))delete state[field][key];state.activeRoom='main';save();render()}));ed.append(actions);dialog.append(ed);return;}
  if(mode==='edit'){
  const ed=el('div','','petite-bot-editor');function field(name,key,tag='input',placeholder=''){const l=el('label',name),n=el(tag);n.value=bot[key]||'';n.placeholder=placeholder;n.oninput=()=>{bot[key]=n.value;save()};l.append(n);ed.append(l)}
  if(!context?.role)field('이름','name');field('상대 호칭','address');field('성격 메모 (참고용)','personality','textarea','예: 무심함, 장난을 잘 침');
