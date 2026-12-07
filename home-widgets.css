@@ -682,3 +682,10 @@ body #app :is(#landing,#detail) > .petite-hero-v35 > .hero-day{
 body #app :is(#landing,#detail) > .petite-hero-v35:has(.petite-image-change-v44) > .hero-day:is([data-align=right],:not([data-align])){
  right:clamp(2px,12cqw,46px)!important;max-width:76%;
 }
+
+body #app :is(#landing,#detail) > .petite-hero-v35{isolation:isolate}
+body #app :is(#landing,#detail) > .petite-hero-v35:has(> .banner-media)::before{
+ content:"";position:absolute;inset:-14px;z-index:-1;pointer-events:none;
+ background:var(--banner-edge-fill,none) center/cover no-repeat;
+ filter:blur(10px) saturate(.82) brightness(.83);
+}

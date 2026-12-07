@@ -1071,7 +1071,12 @@ function stopBannerRotation(banner){
 }
 function showBannerMedia(banner,url){
  let media=banner.querySelector(':scope > .banner-media');
- if(!url){media?.remove();return}
+ if(!url){
+  media?.remove();
+  banner.style.removeProperty('--banner-edge-fill');
+  return;
+ }
+ banner.style.setProperty('--banner-edge-fill','url('+JSON.stringify(url)+')');
  if(!media){
   media=document.createElement('img');media.className='banner-media';
   media.alt='';media.draggable=false;media.referrerPolicy='no-referrer';
@@ -2773,7 +2778,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=39">
+<link rel="stylesheet" href="./home-widgets.css?v=40">
 <script src="./photo-crop.js?v=2"></script>
 <script src="./home-widgets.js?v=35"></script>
 <script>
