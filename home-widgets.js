@@ -93,7 +93,37 @@
     const settings = el('dialog', '', 'widget-settings');
     const settingsId = 'petite-widget-settings-heading';
     settings.setAttribute('aria-labelledby', settingsId);
-    settings.addEventListener('close', () => { selected = ''; });
+    let settingsPage = 'design';
+    let unlockPage;
+    function lockPage() {
+      const { scrollX: x, scrollY: y } = window;
+      const root = document.documentElement;
+      const body = document.body;
+      const preventScroll = event => {
+        if (event.type === 'touchmove' && event.target.closest?.('input[type=range]')) return;
+        event.preventDefault();
+      };
+      root.classList.add('widget-settings-scroll-lock');
+      body.style.setProperty('--widget-settings-scroll-top', -y + 'px');
+      body.style.setProperty('--widget-settings-scroll-left', -x + 'px');
+      document.addEventListener('wheel', preventScroll, { passive: false, capture: true });
+      document.addEventListener('touchmove', preventScroll, { passive: false, capture: true });
+      const watch = new MutationObserver(() => {
+        if (!settings.isConnected) unlockPage?.();
+      });
+      watch.observe(body, { childList: true, subtree: true });
+      unlockPage = () => {
+        watch.disconnect();
+        document.removeEventListener('wheel', preventScroll, true);
+        document.removeEventListener('touchmove', preventScroll, true);
+        root.classList.remove('widget-settings-scroll-lock');
+        body.style.removeProperty('--widget-settings-scroll-top');
+        body.style.removeProperty('--widget-settings-scroll-left');
+        window.scrollTo({ left: x, top: y, behavior: 'instant' });
+        unlockPage = null;
+      };
+    }
+    settings.addEventListener('close', () => { selected = ''; unlockPage?.(); });
     settings.addEventListener('click', event => {
       if (event.target !== settings) return;
       const bounds = settings.getBoundingClientRect();
@@ -671,7 +701,13 @@
       settings.append(heading, fields);
       const appearance = state.appearances[id] || {};
       const appearanceGroup = el('div', '', 'widget-theme-controls');
-      const themeTitle = el('h4', t('디자인', 'デザイン'));
+      const baseColors = el('div', '', 'widget-settings-page');
+      const dateColors = el('div', '', 'widget-settings-page');
+      const pages = [
+        ['design', t('디자인', 'デザイン'), appearanceGroup],
+        ['colors', t('카드 색', 'カード色'), baseColors]
+      ];
+      if (id === 'calendar') pages.push(['dates', t('날짜 색', '日付色'), dateColors]);
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
       previewCard.append(el('h3', titles[id]));
       if (id === 'calendar') {
@@ -697,7 +733,7 @@
         settings.querySelector('.widget-theme-random').focus();
       });
       random.className = 'widget-theme-random';
-      appearanceGroup.append(themeTitle, previewCard, random,
+      appearanceGroup.append(previewCard, random,
         choice(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain',
           design => updateAppearance({ design }))
       );
@@ -706,6 +742,7 @@
           mark => updateAppearance({ mark }))
       );
       const colors = el('div', '', 'widget-color-fields');
+      const datePickers = el('div', '', 'widget-color-fields');
       for (const key of ['background', 'text', 'accent', 'border', ...(id === 'calendar' ? calendarColors : [])]) {
         const [caption, fallback] = colorFields[key];
         const label = el('label', caption);
@@ -719,9 +756,11 @@
         };
         picker.onchange = save;
         label.append(picker);
-        colors.append(label);
+        (calendarColors.includes(key) ? datePickers : colors).append(label);
       }
-      appearanceGroup.append(colors, button(t('디자인 초기화', 'デザインを戻す'), () => {
+      baseColors.append(colors);
+      dateColors.append(datePickers);
+      appearanceGroup.append(button(t('디자인 초기화', 'デザインを戻す'), () => {
         delete state.appearances[id];
         delete state.tones[id];
         styleCard(id, card);
@@ -729,8 +768,8 @@
         renderSettings();
         settings.querySelector('.widget-theme-random').focus();
       }));
-      const sizeGroup = el('details', '', 'widget-layout-settings');
-      sizeGroup.append(el('summary', t('크기와 등장 효과', 'サイズと登場効果')),
+      const sizeGroup = el('div', '', 'widget-layout-settings');
+      sizeGroup.append(
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
           state.effects[id] = value; save(); play(card, value);
         }),
@@ -738,11 +777,10 @@
         sizeInput(t('높이 (0은 자동)', '高さ (0は自動)'), 'height', 0, 680, 1),
         button(t('크기 초기화', 'サイズを戻す'), () => {
           delete state.sizes[id]; styleCard(id, card); save(); renderSettings();
-          settings.querySelector('.widget-layout-settings').open = true;
-          settings.querySelector('.widget-layout-settings summary').focus();
+          settings.querySelector('.widget-layout-settings select').focus();
         })
       );
-      fields.append(appearanceGroup, sizeGroup);
+      pages.push(['layout', t('크기·효과', 'サイズ・効果'), sizeGroup]);
       if (id === 'memo') {
         const label = el('label', t('메모 내용', 'メモの内容'));
         const input = el('textarea');
@@ -750,14 +788,33 @@
         input.value = state.memo;
         input.oninput = () => { state.memo = input.value; styleCard(id, card); save(); };
         label.append(input);
-        fields.append(label);
+        pages.push(['memo', t('메모', 'メモ'), label]);
       }
+      const tabs = el('div', '', 'widget-settings-tabs');
+      tabs.setAttribute('aria-label', t('설정 항목', '設定項目'));
+      if (!pages.some(([key]) => key === settingsPage)) settingsPage = 'design';
+      const tabButtons = new Map();
+      const showPage = key => {
+        settingsPage = key;
+        for (const [page, , panel] of pages) {
+          panel.hidden = page !== key;
+          tabButtons.get(page).setAttribute('aria-pressed', String(page === key));
+        }
+        const visiblePage = pages.find(([page]) => page === key)?.[2];
+        if (key === 'colors' || key === 'dates') visiblePage.prepend(previewCard);
+        else if (previewCard.parentElement !== appearanceGroup) appearanceGroup.prepend(previewCard);
+        if (settings.open) positionSettings(id);
+      };
+      for (const [key, name] of pages) {
+        const tab = button(name, () => showPage(key));
+        tabButtons.set(key, tab);
+        tabs.append(tab);
+      }
+      fields.append(tabs, ...pages.map(([, , panel]) => panel));
+      showPage(settingsPage);
     }
 
-    function showSettings(id, selector = 'select') {
-      selected = id;
-      renderSettings();
-      if (!settings.open) settings.showModal();
+    function positionSettings(id) {
       const target = sections[id].getBoundingClientRect();
       const box = settings.getBoundingClientRect();
       const width = document.documentElement.clientWidth;
@@ -765,7 +822,19 @@
       const beside = target.right + box.width + 24 <= width ? target.right + 10 : target.left - box.width - 10;
       settings.style.setProperty('--settings-left', cap(beside, 12, Math.max(12, width - box.width - 12)) + 'px');
       settings.style.setProperty('--settings-top', cap(target.top, 12, Math.max(12, height - box.height - 12)) + 'px');
-      settings.querySelector(selector)?.focus({ preventScroll: true });
+    }
+
+    function showSettings(id) {
+      selected = id;
+      if (!settings.open) settingsPage = 'design';
+      renderSettings();
+      if (!settings.open) {
+        lockPage();
+        try { settings.showModal(); }
+        catch (error) { unlockPage?.(); throw error; }
+      }
+      positionSettings(id);
+      settings.querySelector('.widget-settings-tabs [aria-pressed=true]')?.focus({ preventScroll: true });
     }
 
     function bindQuickSettings(card, id) {

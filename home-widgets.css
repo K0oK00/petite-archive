@@ -45,7 +45,7 @@ body #app dialog.widget-settings{
  box-sizing:border-box;width:min(18rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);
  padding:14px 16px 16px;margin:0;border:1px solid var(--petite-border);border-radius:15px;
  color:var(--ui-ink);background:var(--ui-surface,#fff);
- box-shadow:0 12px 36px #21182b33;overflow:auto
+ box-shadow:0 12px 36px #21182b33;overflow:clip;overscroll-behavior:none
 }
 body #app dialog.widget-settings::backdrop{background:#19132124}
 body #app dialog.widget-settings[open]{animation:widget-settings-in 160ms ease-out}
@@ -65,7 +65,7 @@ body #app .widget-settings-fields :is(select,textarea,input){min-width:0;width:1
 .widget-settings-fields output{text-align:right;font-variant-numeric:tabular-nums}
 body #app .widget-settings-fields>button{justify-self:start;margin:0}
 @media(max-width:600px){
- body #app dialog.widget-settings{inset:auto 0 0;width:100%;max-width:none;max-height:75dvh;
+ body #app dialog.widget-settings{inset:auto 0 0;width:100%;max-width:none;max-height:calc(100dvh - 6px);
   padding:14px 18px calc(16px + env(safe-area-inset-bottom));border-radius:17px 17px 0 0}
 }
 @media(prefers-reduced-motion:reduce){body #app dialog.widget-settings[open]{animation:none}}
@@ -158,7 +158,6 @@ body :is(#app,.widget-drag-portal) .archive-home-widget[data-mark=outline] .arch
 body :is(#app,.widget-drag-portal) .archive-home-widget[data-mark=outline] .archive-calendar-day[aria-pressed=true],
 .widget-theme-preview[data-mark=outline] .widget-preview-selected{box-shadow:inset 0 0 0 1px var(--widget-selected-text,var(--ui-accent))}
 .widget-theme-controls,.widget-color-fields{display:grid;gap:8px}
-.widget-theme-controls h4{margin:0;font-size:.88rem}
 .widget-theme-preview{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .widget-preview-dates{display:flex;gap:5px}
 .widget-preview-dates>span{display:grid;place-items:center;width:26px;height:26px;font-size:.8rem}
@@ -166,6 +165,26 @@ body :is(#app,.widget-drag-portal) .archive-home-widget[data-mark=outline] .arch
 body #app .widget-color-fields label{grid-template-columns:minmax(0,1fr) 26px;align-items:center;font-size:.72rem}
 body #app .widget-color-fields input[type=color]{width:26px;height:26px}
 .widget-layout-settings{display:grid;gap:7px}
-.widget-layout-settings summary{cursor:pointer;font-size:.83rem}
-.widget-layout-settings[open]>:not(summary){margin-top:7px}
 body #app .widget-settings .widget-theme-controls>button{justify-self:start;margin:0}
+
+html.widget-settings-scroll-lock{overflow:hidden;overscroll-behavior:none}
+html.widget-settings-scroll-lock body{
+ position:fixed;top:var(--widget-settings-scroll-top);left:var(--widget-settings-scroll-left);
+ width:100%;overflow:hidden;overscroll-behavior:none
+}
+body #app .widget-settings [hidden]{display:none!important}
+.widget-settings-tabs{display:flex;gap:4px;justify-content:space-between}
+body #app .widget-settings-tabs button{
+ flex:1;min-height:30px;margin:0;padding:3px 2px;border:0!important;
+ border-bottom:1px solid var(--petite-border)!important;border-radius:0;
+ background:transparent!important;color:var(--ui-muted)!important;white-space:nowrap
+}
+body #app .widget-settings-tabs button[aria-pressed=true]{
+ border-bottom-color:var(--ui-accent)!important;color:var(--ui-ink)!important;font-weight:650
+}
+.widget-settings-page{display:grid;gap:7px}
+body #app .widget-settings .widget-layout-settings>button{justify-self:start;margin:0}
+@media(max-height:360px){
+ body #app .widget-settings .widget-theme-preview{display:none}
+ body #app dialog.widget-settings{padding-block:7px}
+}
