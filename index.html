@@ -469,7 +469,7 @@ body.pair-open[data-royal-archive="true"] .letter-index-envelope[data-writer]{ba
 <div id="pairQuickNav" hidden><button id="pairListBack" type="button" aria-label="자관 목록으로 돌아가기"><span class="pair-quick-default">‹ 자관 목록</span><span class="pair-quick-phone" aria-hidden="true">‹ 목록</span></button><button id="pairSpaceToggle" type="button" aria-label="공간 이동" aria-expanded="false" aria-controls="nav"><span class="pair-quick-default">공간 이동 ▾</span><span class="pair-quick-phone" aria-hidden="true">공간 ▾</span></button></div><nav id="nav" aria-label="페어 탐색"><div id="roomSwitch">
 <div class="petite-room-group"><button id="privateRoom">Private Room<span class="ko-sub">나만의 공간 🔒</span></button><button data-view="solo"><span class="ipad-hide-english">Solo</span><span class="ko-sub">혼놀 · 자관</span></button></div>
 <div class="petite-room-group"><button id="sharedRoom" type="button" aria-controls="list">Shared Room<span class="ko-sub">공유 공간</span></button><button data-view="shared"><span class="ipad-hide-english">Pairs</span><span class="ko-sub">전체 공유 페어</span></button><div id="sharedCategoryNav"></div></div>
-</div><div class="petite-collection-nav"><button data-view="all"><span class="ipad-hide-english">Collection</span><span class="ko-sub">전체 페어</span></button><button data-view="favorite"><span class="ipad-hide-english">Favorites</span><span class="ko-sub">즐겨찾기</span></button></div></nav><button id="logout">로그아웃</button><section id="prefs"><details><summary aria-label="설정"><span aria-hidden="true" class="petite-settings-icon">⚙</span><span><span class="ipad-hide-english">Settings</span><span class="ko-sub">설정</span></span></summary></details><dialog id="archiveSettingsDialog" aria-labelledby="archiveSettingsTitle"><div class="archive-settings-header"><h2 id="archiveSettingsTitle">설정</h2><form method="dialog"><button>닫기</button></form></div><div id="archiveSettingsBody"><label><input id="featuredOnly" type="checkbox" style="width:auto"> 즐겨찾기 페어만 홈에 표시</label><label>홈 색상 / Home color <input id="homecolor" type="color" value="#e4c9d3"></label></div></dialog></section></div><section id="list"><h2>My collections<span class="ko-sub">나의 페어 목록</span></h2><details id="newArchivePair"><summary>＋ 새 페어 / New collection</summary><input id="name" placeholder="페어 이름"><button id="add">페어 추가</button></details><div id="categories" hidden>
+</div><div class="petite-collection-nav"><button data-view="all"><span class="ipad-hide-english">Collection</span><span class="ko-sub">전체 페어</span></button><button data-view="favorite"><span class="ipad-hide-english">Favorites</span><span class="ko-sub">즐겨찾기</span></button></div></nav><button id="logout">로그아웃</button><section id="prefs"><details><summary aria-label="설정"><span aria-hidden="true" class="petite-settings-icon">⚙</span><span><span class="ipad-hide-english">Settings</span><span class="ko-sub">설정</span></span></summary></details><dialog id="archiveSettingsDialog" aria-labelledby="archiveSettingsTitle"><div class="archive-settings-header"><h2 id="archiveSettingsTitle">설정</h2><form method="dialog"><button>닫기</button></form></div><div id="archiveSettingsBody"><label><input id="featuredOnly" type="checkbox" style="width:auto"> 즐겨찾기 페어만 홈에 표시</label><label>홈 색상 / Home color <input id="homecolor" type="color" value="#e4c9d3"></label></div></dialog></section></div><section id="list"><section id="soloOverview" aria-label="나만의 공간" hidden></section><h2>My collections<span class="ko-sub">나의 페어 목록</span></h2><details id="newArchivePair"><summary>＋ 새 페어 / New collection</summary><input id="name" placeholder="페어 이름"><button id="add">페어 추가</button></details><div id="categories" hidden>
 <details id="categoryManage"><summary>카테고리 관리</summary>
 <form id="categoryCreate"><label>카테고리 이름<input id="categoryName" required maxlength="80"></label><label>함께 볼 앤관오<select id="categoryPartner" required></select></label><button>카테고리 추가</button></form>
 <form id="categoryMove" hidden><label>자관<select id="categoryPair" required></select></label><label>옮길 카테고리<select id="categoryTarget"></select></label><button>이동</button></form></details></div>
@@ -663,6 +663,42 @@ function syncArchiveNav(){
   else button.removeAttribute('aria-current');
  }
 }
+function soloOverviewKey(){return 'petite-last-solo:'+user?.id}
+function renderSoloOverview(rows=[]){
+ const root=$('soloOverview');
+ root.replaceChildren();
+ root.hidden=room!=='private'||view==='favorite'||!!selectedSoloCategory;
+ if(root.hidden)return;
+ const ja=$('lang').value==='ja';
+ const copy=node('div','');copy.className='solo-overview-copy';
+ copy.append(node('h3',ja?'自分だけの場所':'나만의 공간'));
+ const categories=[...new Set(rows.map(p=>p.theme?.soloCategory).filter(Boolean))];
+ if(categories.length){
+  const links=node('div','');links.className='solo-overview-categories';
+  for(const name of categories){
+   const button=node('button',name);button.type='button';
+   button.onclick=run(()=>{selectedSoloCategory=name;return list()});
+   links.append(button);
+  }
+  copy.append(links);
+ }
+ root.append(copy);
+ let last;
+ try{last=localStorage.getItem(soloOverviewKey())}catch{}
+ const continued=rows.find(p=>p.id===last);
+ const recent=continued||rows.reduce((latest,p)=>!latest||String(p.created_at)>String(latest.created_at)?p:latest,null);
+ if(!recent)return;
+ const button=node('button','');button.type='button';button.className='solo-overview-recent';
+ const art=node('span','');art.className='solo-overview-art';art.setAttribute('aria-hidden','true');
+ const image=[recent.theme?.cover,recent.theme?.leftUrl,recent.theme?.rightUrl].find(value=>validArchiveImage(value||''));
+ if(image)archiveImageBg(art,image);
+ else art.textContent='✧';
+ const text=node('span','');text.className='solo-overview-recent-copy';
+ text.append(node('small',continued?(ja?'前回開いたペア':'이어서 보기'):(ja?'最近追加したペア':'최근 추가한 자관')),node('strong',recent.title));
+ button.append(art,text);
+ button.onclick=run(()=>{filter='all';return open(recent)});
+ root.append(button);
+}
 async function list(){
  rememberPage('list');
  document.body.classList.remove('pair-open');
@@ -676,6 +712,7 @@ async function list(){
  animateArchive('list');
  const request=Symbol();
  collectionRequest=request;
+ renderSoloOverview();
  const grid=$('pairs'),notice=$('collectionStatus');
  grid.replaceChildren();
  grid.setAttribute('aria-busy','true');
@@ -714,6 +751,8 @@ async function list(){
     $('soloCategoryMove').hidden=!rows.length;
     $('list').querySelector('h2').textContent=selectedSoloCategory||'혼놀 자관';
    }
+   if(!shared&&!admin)$('list').querySelector('h2').textContent=selectedSoloCategory||($('lang').value==='ja'?'個人創作':'혼놀 자관');
+   renderSoloOverview(rows);
    const matchesCategory=p=>shared?(!selectedCategory||p.category_id===selectedCategory):(!selectedSoloCategory||p.theme?.soloCategory===selectedSoloCategory);
    const visible=rows.filter(p=>matchesCategory(p)&&(view!=='favorite'||p.theme?.favorite));
   grid.append(...visible.map(petitePairCard));
@@ -728,6 +767,7 @@ async function list(){
  }
 }
 async function open(p){
+ if(room==='private')try{localStorage.setItem(soloOverviewKey(),p.id)}catch{}
  const request=Symbol();
  pairRequest=request;
  const detail=$('detail'),entries=$('entries');
@@ -2309,7 +2349,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=30">
+<link rel="stylesheet" href="./home-widgets.css?v=31">
 <script src="./photo-crop.js?v=2"></script>
 <script src="./home-widgets.js?v=30"></script>
 <script>
