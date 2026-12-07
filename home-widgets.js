@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  window.mountPetiteWidgets = (wrap, { calendar, recent, rows, account, scope, ja, pairButton }) => {
+  window.mountPetiteWidgets = (wrap, { calendar, recent, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {
       const item = document.createElement(tag);
@@ -25,7 +25,7 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '' };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '' };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -1495,5 +1495,10 @@
     for (const id of state.visible) {
       if (sections[id]) play(sections[id], state.effects[id] || 'fade');
     }
+    return () => {
+      closeSettings();
+      cleanGestures.forEach(clean => clean());
+      observer?.disconnect();
+    };
   };
 })();

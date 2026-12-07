@@ -461,3 +461,11 @@ dialog.archive-photo-crop::backdrop{background:#2019227a}
 }
 @keyframes archive-idle-float{50%{transform:translateY(-4px)}}
 @keyframes archive-idle-sway{25%{transform:rotate(.6deg)}75%{transform:rotate(-.6deg)}}
+
+body #app #detail > .archive-pair-widgets{
+ order:-85;min-width:0;width:100%;margin:0;
+}
+body #app #detail.story-focus > .archive-pair-widgets,
+body #app #detail:has(> #entries.reader-full) > .archive-pair-widgets{
+ display:none;
+}
