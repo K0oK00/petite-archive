@@ -259,6 +259,16 @@
       ['rounded', t('둥글게', '角丸')], ['pill', t('원형', '丸')],
       ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')]
     ];
+    const calendarFonts = [
+      ['default', t('기본', '標準')], ['dodum', t('둥글', '丸ゴシック')],
+      ['gaegu', t('손글씨', '手書き')], ['mono', t('고정폭', '等幅')]
+    ];
+    const calendarThemes = [
+      { key: 'label', name: t('꽃 스티커', '花のシール'), palette: 0, design: 'paper', mark: 'pill', font: 'gaegu' },
+      { key: 'ledger', name: t('정원 모눈', '庭の方眼紙'), palette: 1, design: 'grid', mark: 'square', font: 'mono' },
+      { key: 'night', name: t('새벽 수첩', '夜明けの手帳'), palette: 2, design: 'ticket', mark: 'outline', font: 'dodum' },
+      { key: 'minimal', name: t('살구 여백', '杏の余白'), palette: 3, design: 'plain', mark: 'rounded', font: 'default' }
+    ];
     const colorFields = {
       background: [t('바탕', '背景'), '#fff5f8'],
       text: [t('본문 글자', '本文'), '#372832'],
@@ -276,17 +286,26 @@
     const changeAppearance = (id, patch) => {
       state.appearances[id] = { ...state.appearances[id], ...patch };
     };
-    function applyPalette(index, id, randomDesign = false) {
-      lastPalette = index;
+    function paletteAppearance(index, odd = false) {
       const [background, alternate, soft, accent, text] = palettes[index][1];
+      return {
+        card: { background: odd ? alternate : background, text, accent, border: soft },
+        dates: { todayFill: soft, todayText: text, selectedFill: accent, selectedText: '#ffffff', weekday: accent }
+      };
+    }
+    function nextPalette() {
+      const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
+      return choices[Math.floor(Math.random() * choices.length)];
+    }
+    function applyPalette(index, id, randomDesign = false, scope = 'all') {
+      lastPalette = index;
       const idsToColor = id ? [id] : state.order.filter(widget => state.visible.includes(widget));
       const pick = list => list[Math.floor(Math.random() * list.length)][0];
       idsToColor.forEach((widget, i) => {
+        const colors = paletteAppearance(index, i % 2);
         changeAppearance(widget, {
-          background: i % 2 ? alternate : background, text, accent, border: soft,
-          ...(widget === 'calendar' && {
-            todayFill: soft, todayText: text, selectedFill: accent, selectedText: '#ffffff', weekday: accent
-          }),
+          ...(scope !== 'dates' && colors.card),
+          ...(widget === 'calendar' && scope !== 'card' && colors.dates),
           ...(randomDesign && { design: pick(designs), ...(widget === 'calendar' && { mark: pick(marks) }) })
         });
         applyAppearance(widget, sections[widget]);
@@ -353,8 +372,7 @@
         paletteBar.append(swatch);
       }
       paletteBar.append(button(t('랜덤 추천', 'ランダム配色'), () => {
-        const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
-        applyPalette(choices[Math.floor(Math.random() * choices.length)], null, true);
+        applyPalette(nextPalette(), null, true);
       }));
       const reset = button(t('배치 정돈', '配置を揃える'), () => {
         delete state.placements[layoutKey()];
@@ -381,6 +399,10 @@
       const appearance = state.appearances[id] || {};
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
+      if (id === 'calendar') {
+        card.dataset.calendarFont = appearance.calendarFont || 'default';
+        card.dataset.calendarTheme = appearance.calendarTheme || 'none';
+      }
       for (const key of Object.keys(colorFields)) {
         const property = '--widget-' + key.replace(/[A-Z]/g, char => '-' + char.toLowerCase());
         const color = appearance[key];
@@ -840,7 +862,10 @@
         ['design', t('디자인', 'デザイン'), appearanceGroup],
         ['colors', t('카드 색', 'カード色'), baseColors]
       ];
-      if (id === 'calendar') pages.push(['dates', t('날짜 색', '日付色'), dateColors]);
+      const themesPage = el('div', '', 'widget-settings-page');
+      if (id === 'calendar') pages.push(
+        ['dates', t('날짜 색', '日付色'), dateColors], ['themes', t('테마', 'テーマ'), themesPage]
+      );
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
       previewCard.append(el('h3', titles[id]));
       if (id === 'calendar') {
@@ -860,8 +885,7 @@
       };
       applyAppearance(id, previewCard);
       const random = button(t('이 위젯 랜덤', 'このウィジェットをランダムに変更'), () => {
-        const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
-        applyPalette(choices[Math.floor(Math.random() * choices.length)], id, true);
+        applyPalette(nextPalette(), id, true);
         renderSettings();
         settings.querySelector('.widget-theme-random').focus();
       });
@@ -882,6 +906,7 @@
           item.setAttribute('aria-pressed', String(value === key));
           const sample = el('span', '', 'widget-style-sample');
           sample.dataset.sample = kind + '-' + key;
+          if (kind === 'font') sample.textContent = ja ? 'あ' : '가';
           sample.setAttribute('aria-hidden', 'true');
           item.append(sample, document.createTextNode(name));
           buttons.push(item);
@@ -896,7 +921,9 @@
       );
       if (id === 'calendar') appearanceGroup.append(
         styleChoices(t('날짜 표시 모양', '日付マークの形'), marks, appearance.mark || 'rounded', 'date',
-          mark => updateAppearance({ mark }))
+          mark => updateAppearance({ mark })),
+        styleChoices(t('달력 글씨체', 'カレンダーの文字'), calendarFonts, appearance.calendarFont || 'default', 'font',
+          calendarFont => updateAppearance({ calendarFont }))
       );
       const colors = el('div', '', 'widget-color-fields');
       const datePickers = el('div', '', 'widget-color-fields');
@@ -915,8 +942,42 @@
         label.append(picker);
         (calendarColors.includes(key) ? datePickers : colors).append(label);
       }
-      baseColors.append(colors);
-      dateColors.append(datePickers);
+      function randomColors(scope) {
+        const action = button(t('색만 랜덤', '色だけランダム'), () => {
+          applyPalette(nextPalette(), id, false, scope);
+          renderSettings();
+          settings.querySelector('.widget-color-random[data-color-scope="' + scope + '"]').focus({ preventScroll: true });
+        });
+        action.className = 'widget-text-action widget-color-random';
+        action.dataset.colorScope = scope;
+        return action;
+      }
+      baseColors.append(colors, randomColors('card'));
+      dateColors.append(datePickers, randomColors('dates'));
+      if (id === 'calendar') {
+        const list = el('div', '', 'widget-calendar-themes');
+        for (const theme of calendarThemes) {
+          const colors = paletteAppearance(theme.palette);
+          const item = button('', () => {
+            updateAppearance({ ...colors.card, ...colors.dates, design: theme.design, mark: theme.mark,
+              calendarFont: theme.font, calendarTheme: theme.key });
+            for (const choice of list.children) choice.setAttribute('aria-pressed', String(choice === item));
+          });
+          item.dataset.calendarTheme = theme.key;
+          item.className = 'widget-calendar-theme';
+          item.setAttribute('aria-pressed', String(appearance.calendarTheme === theme.key));
+          const sample = el('span', '', 'widget-calendar-theme-sample');
+          sample.setAttribute('aria-hidden', 'true');
+          sample.style.setProperty('--theme-background', colors.card.background);
+          sample.style.setProperty('--theme-ink', colors.card.text);
+          sample.style.setProperty('--theme-dots', colors.dates.todayFill);
+          sample.style.setProperty('--theme-selected', colors.dates.selectedFill);
+          for (let number = 1; number <= 7; number++) sample.append(el('span', String(number)));
+          item.append(sample, document.createTextNode(theme.name));
+          list.append(item);
+        }
+        themesPage.append(list);
+      }
       const resetDesign = button(t('초기화', '初期化'), () => {
         delete state.appearances[id];
         delete state.tones[id];
@@ -962,7 +1023,7 @@
           tabButtons.get(page).setAttribute('aria-pressed', String(page === key));
         }
         const visiblePage = pages.find(([page]) => page === key)?.[2];
-        if (key === 'colors' || key === 'dates') visiblePage.prepend(previewCard);
+        if (key === 'colors' || key === 'dates' || key === 'themes') visiblePage.prepend(previewCard);
         else if (previewCard.parentElement !== appearanceGroup) appearanceGroup.prepend(previewCard);
         if (settingsOpen) placeSettings();
       };
