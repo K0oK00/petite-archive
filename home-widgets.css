@@ -42,7 +42,7 @@
 .archive-home-widget.is-resizing{outline:1px solid var(--ui-accent);outline-offset:-1px}
 body #app .widget-settings{
  position:fixed;inset:var(--widget-settings-y,18px) auto auto var(--widget-settings-x,18px);z-index:2147483000;
- box-sizing:border-box;width:min(18rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+ box-sizing:border-box;width:min(var(--widget-settings-width,18rem),calc(100vw - 16px));min-height:min(var(--widget-settings-height,0px),calc(100dvh - 16px));max-height:calc(100dvh - 16px);
  padding:14px 16px 16px;margin:0;border:1px solid var(--petite-border);border-radius:15px;
  color:var(--ui-ink);background:var(--ui-surface,#fff);pointer-events:auto;
  box-shadow:0 12px 36px #21182b33;overflow:clip
@@ -66,7 +66,7 @@ body #app .widget-settings-fields :is(select,textarea,input){min-width:0;width:1
 body #app .widget-settings-fields>button{justify-self:start;margin:0}
 @media(max-width:600px){
  body #app .widget-settings{
-  width:min(19rem,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);padding:12px 14px
+  width:min(var(--widget-settings-width,19rem),calc(100vw - 16px));max-width:none;padding:12px 14px
  }
 }
 @media(prefers-reduced-motion:reduce){body #app .widget-settings:not([hidden]){animation:none}}
@@ -209,3 +209,15 @@ body #app .widget-settings-grip::before{
  background:color-mix(in srgb,var(--ui-ink) 40%,transparent)
 }
 body #app .widget-settings.is-dragging .widget-settings-grip{cursor:grabbing}
+
+body #app .widget-settings-edge{position:absolute;z-index:3;touch-action:none;user-select:none;-webkit-user-select:none}
+.widget-settings-edge-n,.widget-settings-edge-s{inset-inline:15px;height:9px;cursor:ns-resize}
+.widget-settings-edge-n{top:0}.widget-settings-edge-s{bottom:0}
+.widget-settings-edge-e,.widget-settings-edge-w{inset-block:15px;width:9px;cursor:ew-resize}
+.widget-settings-edge-e{right:0}.widget-settings-edge-w{left:0}
+.widget-settings-edge-ne,.widget-settings-edge-se,.widget-settings-edge-sw,.widget-settings-edge-nw{width:17px;height:17px}
+.widget-settings-edge-ne{top:0;right:0}.widget-settings-edge-se{bottom:0;right:0}
+.widget-settings-edge-sw{bottom:0;left:0}.widget-settings-edge-nw{top:0;left:0}
+.widget-settings-edge-se,.widget-settings-edge-nw{cursor:nwse-resize}
+.widget-settings-edge-sw,.widget-settings-edge-ne{cursor:nesw-resize}
+body #app .widget-settings.is-resizing{box-shadow:0 6px 24px #21182b22}

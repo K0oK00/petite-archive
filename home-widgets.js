@@ -132,8 +132,8 @@
       settingsOpen = false;
       stopFollowingSettings();
       settingsPositionOverride = settingsDrag = null;
-      settings.classList.remove('is-dragging');
-      settings.style.removeProperty('visibility');
+      settings.classList.remove('is-dragging', 'is-resizing');
+      for (const property of ['visibility', '--widget-settings-width', '--widget-settings-height']) settings.style.removeProperty(property);
       if (hasPopover) settings.hidePopover();
       settings.hidden = true;
       wrap.classList.remove('widget-settings-visible');
@@ -144,31 +144,64 @@
       event.preventDefault();
       closeSettings();
     });
-    const isSettingsGrip = target => target.closest('.widget-settings-header, .widget-settings-grip') &&
-      !target.closest('button');
-    function startSettingsDrag(id, x, y) {
+    const settingsHandle = target => target.closest('.widget-settings-edge') ||
+      (!target.closest('button') && target.closest('.widget-settings-header, .widget-settings-grip'));
+    function startSettingsDrag(id, x, y, edge = '') {
       const box = settings.getBoundingClientRect();
       settingsDrag = { id, startX: x, startY: y, left: box.left, top: box.top,
-        width: box.width, height: box.height };
+        width: box.width, height: box.height, edge };
     }
     function moveSettingsDrag(id, x, y) {
       if (settingsDrag?.id !== id) return;
-      const dx = x - settingsDrag.startX, dy = y - settingsDrag.startY;
+      const { edge, startX, startY, left, top, width, height } = settingsDrag;
+      const dx = x - startX, dy = y - startY;
       if (!settings.classList.contains('is-dragging') && Math.hypot(dx, dy) < 4) return;
       settings.classList.add('is-dragging');
+      if (!edge) {
+        settingsPositionOverride = paintSettingsPosition({ left: left + dx, top: top + dy }, settingsDrag);
+        return;
+      }
+
+      settings.classList.add('is-resizing');
+      const horizontal = edge.includes('w') ? -1 : edge.includes('e') ? 1 : 0;
+      const vertical = edge.includes('n') ? -1 : edge.includes('s') ? 1 : 0;
+      const maxWidth = Math.max(0, document.documentElement.clientWidth - 16);
+      const maxHeight = Math.max(0, window.innerHeight - 16);
+      const allowedWidth = horizontal < 0 ? left + width - 8 : document.documentElement.clientWidth - left - 8;
+      const allowedHeight = vertical < 0 ? top + height - 8 : window.innerHeight - top - 8;
+      if (horizontal) {
+        const limit = Math.min(maxWidth, Math.max(width, allowedWidth));
+        const value = cap(width + dx * horizontal, Math.min(220, limit), limit);
+        settings.style.setProperty('--widget-settings-width', value + 'px');
+      }
+      if (vertical) {
+        const limit = Math.min(maxHeight, Math.max(height, allowedHeight));
+        const value = cap(height + dy * vertical, Math.min(150, limit), limit);
+        settings.style.setProperty('--widget-settings-height', value + 'px');
+      }
+      const box = settings.getBoundingClientRect();
       settingsPositionOverride = paintSettingsPosition({
-        left: settingsDrag.left + dx, top: settingsDrag.top + dy
-      }, settingsDrag);
+        left: horizontal < 0 ? left + width - box.width : left,
+        top: vertical < 0 ? top + height - box.height : top
+      }, box);
     }
     function endSettingsDrag(id) {
       if (settingsDrag?.id !== id) return;
+      const resized = settings.classList.contains('is-resizing');
       settingsDrag = null;
-      settings.classList.remove('is-dragging');
+      settings.classList.remove('is-dragging', 'is-resizing');
+      if (resized && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        settings.animate?.([
+          { boxShadow: '0 6px 24px #21182b22' }, { boxShadow: '0 12px 36px #21182b33' }
+        ], { duration: 210, easing: 'ease-out' });
+      }
     }
     settings.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'touch' || event.button !== 0 || !isSettingsGrip(event.target)) return;
+      if (event.pointerType === 'touch' || event.button !== 0) return;
+      const handle = settingsHandle(event.target);
+      if (!handle) return;
       event.preventDefault();
-      startSettingsDrag(event.pointerId, event.clientX, event.clientY);
+      startSettingsDrag(event.pointerId, event.clientX, event.clientY, handle.dataset.resizeEdge);
       settings.setPointerCapture(event.pointerId);
     });
     settings.addEventListener('pointermove', event => moveSettingsDrag(event.pointerId, event.clientX, event.clientY));
@@ -176,10 +209,12 @@
       settings.addEventListener(type, event => endSettingsDrag(event.pointerId));
     }
     settings.addEventListener('touchstart', event => {
-      if (event.touches.length !== 1 || !isSettingsGrip(event.target)) return;
+      if (event.touches.length !== 1) return;
+      const handle = settingsHandle(event.target);
+      if (!handle) return;
       event.preventDefault();
       const touch = event.changedTouches[0];
-      startSettingsDrag('touch-' + touch.identifier, touch.clientX, touch.clientY);
+      startSettingsDrag('touch-' + touch.identifier, touch.clientX, touch.clientY, handle.dataset.resizeEdge);
     }, { passive: false });
     const activeSettingsTouch = event => Array.from(event.changedTouches).find(
       touch => 'touch-' + touch.identifier === settingsDrag?.id
@@ -791,6 +826,12 @@
       grip.title = heading.title;
       grip.setAttribute('aria-hidden', 'true');
       settings.append(grip, heading, fields);
+      for (const edge of ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) {
+        const hit = el('span', '', 'widget-settings-edge widget-settings-edge-' + edge);
+        hit.dataset.resizeEdge = edge;
+        hit.setAttribute('aria-hidden', 'true');
+        settings.append(hit);
+      }
       const appearance = state.appearances[id] || {};
       const appearanceGroup = el('div', '', 'widget-theme-controls');
       const baseColors = el('div', '', 'widget-settings-page');
@@ -974,6 +1015,8 @@
       if (!settingsOpen || selected !== id) {
         settingsPage = 'design';
         settingsPositionOverride = null;
+        settings.style.removeProperty('--widget-settings-width');
+        settings.style.removeProperty('--widget-settings-height');
       }
       selected = id;
       renderSettings();
