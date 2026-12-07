@@ -25,7 +25,7 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, placements: {}, position: 'after', memo: '' };
+    const defaults = { order: ids, visible: ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, placements: {}, position: 'after', memo: '' };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -114,20 +114,51 @@
     edit.setAttribute('aria-expanded', 'false');
     edit.className = 'widget-edit-link';
     const palettes = [
-      [t('벚꽃', '桜'), ['#eaa7ba', '#f4c8b9', '#d6afe5', '#f9d6df']],
-      [t('정원', '庭'), ['#9fcbb6', '#bdd9a1', '#aed7d4', '#e7d8a3']],
-      [t('새벽', '夜明け'), ['#a5aadf', '#cdb1df', '#a4c8e1', '#dfbbd6']],
-      [t('살구', '杏'), ['#eeb59b', '#f0d097', '#dfab9e', '#ecd5b9']]
+      [t('벚꽃', '桜'), ['#fff2f5', '#fce5ec', '#f3c7d9', '#9c3f65', '#4b2638']],
+      [t('정원', '庭'), ['#eff8f1', '#e3f2de', '#c0ddcb', '#326950', '#244234']],
+      [t('새벽', '夜明け'), ['#f1f0ff', '#e9e5fb', '#cfcaef', '#6454a5', '#332950']],
+      [t('살구', '杏'), ['#fff5eb', '#faead7', '#efc6a5', '#9c522e', '#503224']]
     ];
+    const designs = [
+      ['plain', t('기본', '標準')], ['paper', t('종이', 'ペーパー')],
+      ['ticket', t('티켓', 'チケット')], ['grid', t('모눈', '方眼紙')]
+    ];
+    const marks = [
+      ['rounded', t('둥근 사각형', '角丸')], ['pill', t('동그라미', '丸')],
+      ['square', t('네모', '四角')], ['outline', t('테두리', '輪郭')]
+    ];
+    const colorFields = {
+      background: [t('바탕', '背景'), '#fff5f8'],
+      text: [t('본문 글자', '本文'), '#372832'],
+      accent: [t('제목·강조', '見出し・強調'), '#995779'],
+      border: [t('테두리', '枠線'), '#dbc7d3'],
+      todayFill: [t('오늘 날짜 바탕', '今日の背景'), '#f2d5e1'],
+      todayText: [t('오늘 날짜 글자', '今日の文字'), '#773356'],
+      selectedFill: [t('선택 날짜 바탕', '選択日の背景'), '#a44e78'],
+      selectedText: [t('선택 날짜 글자', '選択日の文字'), '#ffffff'],
+      weekday: [t('요일 글자', '曜日の文字'), '#82596f']
+    };
+    const calendarColors = ['todayFill', 'todayText', 'selectedFill', 'selectedText', 'weekday'];
     let lastPalette = -1;
     const hex = value => /^#[a-f0-9]{6}$/i.test(value || '');
-    function applyPalette(index) {
+    const changeAppearance = (id, patch) => {
+      state.appearances[id] = { ...state.appearances[id], ...patch };
+    };
+    function applyPalette(index, id, randomDesign = false) {
       lastPalette = index;
-      const colors = palettes[index][1];
-      state.order.filter(id => state.visible.includes(id)).forEach((id, i) => {
-        state.tones[id] = colors[i % colors.length];
-        styleCard(id, sections[id]);
-        play(sections[id], 'fade');
+      const [background, alternate, soft, accent, text] = palettes[index][1];
+      const idsToColor = id ? [id] : state.order.filter(widget => state.visible.includes(widget));
+      const pick = list => list[Math.floor(Math.random() * list.length)][0];
+      idsToColor.forEach((widget, i) => {
+        changeAppearance(widget, {
+          background: i % 2 ? alternate : background, text, accent, border: soft,
+          ...(widget === 'calendar' && {
+            todayFill: soft, todayText: text, selectedFill: accent, selectedText: '#ffffff', weekday: accent
+          }),
+          ...(randomDesign && { design: pick(designs), ...(widget === 'calendar' && { mark: pick(marks) }) })
+        });
+        applyAppearance(widget, sections[widget]);
+        play(sections[widget], 'fade');
       });
       save();
     }
@@ -191,7 +222,7 @@
       }
       paletteBar.append(button(t('랜덤 추천', 'ランダム配色'), () => {
         const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
-        applyPalette(choices[Math.floor(Math.random() * choices.length)]);
+        applyPalette(choices[Math.floor(Math.random() * choices.length)], null, true);
       }));
       const reset = button(t('배치 정돈', '配置を揃える'), () => {
         delete state.placements[layoutKey()];
@@ -214,6 +245,18 @@
 
     const cap = (value, min, max) => Math.max(min, Math.min(max, value));
     const size = id => ({ width: 50, height: 0, ...state.sizes[id] });
+    function applyAppearance(id, card) {
+      const appearance = state.appearances[id] || {};
+      card.dataset.design = appearance.design || 'plain';
+      card.dataset.mark = appearance.mark || 'rounded';
+      for (const key of Object.keys(colorFields)) {
+        const property = '--widget-' + key.replace(/[A-Z]/g, char => '-' + char.toLowerCase());
+        const color = appearance[key];
+        if (hex(color)) card.style.setProperty(property, color);
+        else card.style.removeProperty(property);
+      }
+    }
+
     function styleCard(id, card) {
       const current = size(id);
       card.parentElement.style.setProperty('--widget-width', cap(current.width, 25, 100) + '%');
@@ -221,6 +264,7 @@
       const tone = state.tones[id] || 'default';
       card.dataset.tone = hex(tone) ? 'custom' : tone;
       card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
+      applyAppearance(id, card);
       arrange();
       memoText.textContent = state.memo || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
@@ -289,8 +333,8 @@
       });
       return element.animate(frames, { duration, fill });
     }
-    const nudgeSpring = { duration: 430, stiffness: 290, damping: 27 };
-    const dropSpring = { duration: 460, stiffness: 280, damping: 27, fill: 'both' };
+    const nudgeSpring = { duration: 320, stiffness: 430, damping: 34 };
+    const dropSpring = { duration: 300, stiffness: 530, damping: 37, fill: 'both' };
     const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)';
     const mix = (from, to, progress) => from + (to - from) * progress;
 
@@ -500,7 +544,7 @@
           active.ghost = ghost;
           frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
-        }, 420);
+        }, 275);
       };
       frame.addEventListener('pointerdown', event => {
         if (event.button !== 0 || (event.pointerType === 'touch' && protectedTouch(event.target))) return;
@@ -536,12 +580,13 @@
         active.drawnY = dy;
         active.ghost.style.transform = translate(dx, dy);
 
-        // Only reflow other widgets when the dragged card pauses over a spot.
-        clearTimeout(active.previewTimer);
-        const point = { clientX: event.clientX, clientY: event.clientY };
+        // Keep input writes immediate and limit layout work to one pass per interval.
+        active.previewPoint = { clientX: event.clientX, clientY: event.clientY };
+        if (active.previewTimer) return;
         active.previewTimer = setTimeout(() => {
-          if (gesture === active) placeAt(active, point);
-        }, 110);
+          active.previewTimer = 0;
+          if (gesture === active) placeAt(active, active.previewPoint);
+        }, 65);
       };
       frame.addEventListener('pointermove', movePress);
       const touchEvent = (event, touch) => ({
@@ -590,10 +635,6 @@
       settings.replaceChildren();
       if (!selected) return;
       const id = selected;
-      const palette = [
-        ['default', t('기본', '標準')], ['rose', t('로즈', 'ローズ')],
-        ['mint', t('민트', 'ミント')], ['lavender', t('라벤더', 'ラベンダー')]
-      ];
       const effects = [['fade', t('페이드', 'フェード')], ['float', t('살짝 떠오르기', '浮かび上がる')], ['none', t('없음', 'なし')]];
       const card = sections[id];
       function sizeInput(label, field, min, max, step) {
@@ -628,27 +669,80 @@
       heading.append(title, close);
       const fields = el('div', '', 'widget-settings-fields');
       settings.append(heading, fields);
-      fields.append(
-        choice(t('색', '色'), palette, hex(state.tones[id]) ? 'default' : state.tones[id] || 'default', value => {
-          state.tones[id] = value; styleCard(id, card); save();
-        }),
+      const appearance = state.appearances[id] || {};
+      const appearanceGroup = el('div', '', 'widget-theme-controls');
+      const themeTitle = el('h4', t('디자인', 'デザイン'));
+      const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
+      previewCard.append(el('h3', titles[id]));
+      if (id === 'calendar') {
+        const dates = el('div', '', 'widget-preview-dates');
+        const today = new Date().getDate();
+        dates.append(el('span', String(today), 'widget-preview-today'),
+          el('span', String(today === 1 ? 2 : today - 1), 'widget-preview-selected'));
+        previewCard.append(dates);
+      } else {
+        previewCard.append(el('p', t('글자와 바탕 미리보기', '文字と背景のプレビュー')));
+      }
+      const updateAppearance = patch => {
+        changeAppearance(id, patch);
+        applyAppearance(id, card);
+        applyAppearance(id, previewCard);
+        save();
+      };
+      applyAppearance(id, previewCard);
+      const random = button(t('이 위젯 랜덤', 'このウィジェットをランダムに変更'), () => {
+        const choices = palettes.map((_, i) => i).filter(i => i !== lastPalette);
+        applyPalette(choices[Math.floor(Math.random() * choices.length)], id, true);
+        renderSettings();
+        settings.querySelector('.widget-theme-random').focus();
+      });
+      random.className = 'widget-theme-random';
+      appearanceGroup.append(themeTitle, previewCard, random,
+        choice(t('카드 모양', 'カードの形'), designs, appearance.design || 'plain',
+          design => updateAppearance({ design }))
+      );
+      if (id === 'calendar') appearanceGroup.append(
+        choice(t('날짜 표시 모양', '日付マークの形'), marks, appearance.mark || 'rounded',
+          mark => updateAppearance({ mark }))
+      );
+      const colors = el('div', '', 'widget-color-fields');
+      for (const key of ['background', 'text', 'accent', 'border', ...(id === 'calendar' ? calendarColors : [])]) {
+        const [caption, fallback] = colorFields[key];
+        const label = el('label', caption);
+        const picker = el('input');
+        picker.type = 'color';
+        picker.value = appearance[key] || (key === 'background' && hex(state.tones[id]) ? state.tones[id] : fallback);
+        picker.oninput = () => {
+          changeAppearance(id, { [key]: picker.value });
+          applyAppearance(id, card);
+          applyAppearance(id, previewCard);
+        };
+        picker.onchange = save;
+        label.append(picker);
+        colors.append(label);
+      }
+      appearanceGroup.append(colors, button(t('디자인 초기화', 'デザインを戻す'), () => {
+        delete state.appearances[id];
+        delete state.tones[id];
+        styleCard(id, card);
+        save();
+        renderSettings();
+        settings.querySelector('.widget-theme-random').focus();
+      }));
+      const sizeGroup = el('details', '', 'widget-layout-settings');
+      sizeGroup.append(el('summary', t('크기와 등장 효과', 'サイズと登場効果')),
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
           state.effects[id] = value; save(); play(card, value);
         }),
         sizeInput(t('너비 (%)', '幅 (%)'), 'width', 25, 100, 1),
         sizeInput(t('높이 (0은 자동)', '高さ (0は自動)'), 'height', 0, 680, 1),
         button(t('크기 초기화', 'サイズを戻す'), () => {
-          delete state.sizes[id]; styleCard(id, card); save(); renderSettings(); settings.querySelector('select').focus();
+          delete state.sizes[id]; styleCard(id, card); save(); renderSettings();
+          settings.querySelector('.widget-layout-settings').open = true;
+          settings.querySelector('.widget-layout-settings summary').focus();
         })
       );
-      const custom = el('label', t('직접 고른 색', 'カスタムカラー'));
-      const picker = el('input');
-      picker.type = 'color';
-      picker.value = hex(state.tones[id]) ? state.tones[id] : '#eaa7ba';
-      picker.oninput = () => { state.tones[id] = picker.value; styleCard(id, card); };
-      picker.onchange = save;
-      custom.append(picker);
-      fields.append(custom);
+      fields.append(appearanceGroup, sizeGroup);
       if (id === 'memo') {
         const label = el('label', t('메모 내용', 'メモの内容'));
         const input = el('textarea');
