@@ -2279,8 +2279,33 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=24">
-<script src="./home-widgets.js?v=24"></script>
+<link rel="stylesheet" href="./home-widgets.css?v=25">
+<script src="./home-widgets.js?v=25"></script>
+<script>
+(()=>{
+ let backdropPress;
+ function backdropAt(event){
+  const dialog=event.target;
+  if(!(dialog instanceof HTMLDialogElement)||!dialog.open)return null;
+  const box=dialog.getBoundingClientRect();
+  return event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom?dialog:null;
+ }
+ document.addEventListener('pointerdown',event=>{
+  backdropPress=event.button===0?backdropAt(event):null;
+ },true);
+ document.addEventListener('pointercancel',()=>{backdropPress=null},true);
+ document.addEventListener('click',event=>{
+  const dialog=backdropAt(event),started=backdropPress;
+  backdropPress=null;
+  if(!dialog||dialog!==started)return;
+  const closer=[...dialog.querySelectorAll('button')].find(button=>
+   button.matches('#wheelCancel,[data-backdrop-close]')||
+   /^(닫기|취소|전체화면 닫기|閉じる|キャンセル|close|cancel|×)$/i.test((button.getAttribute('aria-label')||button.textContent).trim()));
+  if(closer){if(!closer.disabled)closer.click();return}
+  if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
+ },true);
+})();
+</script>
 <style id="archive-navigation-icons">
 body #app>.petite-sitebar :is(button,.petite-settings-icon)[style*="--archive-menu-icon"]::before{
  content:''!important;

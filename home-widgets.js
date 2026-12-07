@@ -114,12 +114,19 @@
     function stopFollowingSettings() {
       window.removeEventListener('scroll', scheduleSettingsPosition, true);
       window.removeEventListener('resize', scheduleSettingsPosition);
+      document.removeEventListener('click', dismissSettingsOutside, true);
       cancelAnimationFrame(settingsFrame);
       settingsFrame = 0;
       settingsObserver?.disconnect();
       settingsObserver = null;
     }
+    function dismissSettingsOutside(event) {
+      if (!settingsOpen || !settings.isConnected || settings.contains(event.target)) return;
+      if (event.target.closest('button, a, input, textarea, select, label, summary, dialog, [role=button]')) return;
+      closeSettings();
+    }
     function followSettings() {
+      document.addEventListener('click', dismissSettingsOutside, true);
       window.addEventListener('scroll', scheduleSettingsPosition, { capture: true, passive: true });
       window.addEventListener('resize', scheduleSettingsPosition, { passive: true });
       settingsObserver = new MutationObserver(() => {
@@ -841,7 +848,22 @@
       const title = el('h3', titles[id]);
       title.id = settingsId;
       const close = button('×', closeSettings);
+      close.className = 'widget-settings-close';
       close.setAttribute('aria-label', t('닫기', '閉じる'));
+      let pressed;
+      close.addEventListener('touchstart', event => {
+        const touch = event.changedTouches[0];
+        pressed = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+      }, { passive: true });
+      close.addEventListener('touchcancel', () => { pressed = null; });
+      close.addEventListener('touchend', event => {
+        const touch = Array.from(event.changedTouches).find(item => item.identifier === pressed?.id);
+        if (touch && Math.hypot(touch.clientX - pressed.x, touch.clientY - pressed.y) < 10) {
+          event.preventDefault();
+          closeSettings();
+        }
+        pressed = null;
+      }, { passive: false });
       heading.append(title, close);
       const fields = el('div', '', 'widget-settings-fields');
       const grip = el('div', '', 'widget-settings-grip');

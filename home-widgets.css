@@ -324,3 +324,7 @@ body #app .widget-calendar-theme[aria-pressed=true]{
 .archive-home-widget[data-calendar-theme=minimal] .archive-calendar-day.is-today{
  box-shadow:inset 0 -2px var(--widget-accent,var(--ui-accent))
 }
+body #app .widget-settings .widget-settings-close{
+ position:relative;z-index:5;flex:0 0 34px;min-width:34px;min-height:34px;
+ pointer-events:auto;touch-action:manipulation
+}
