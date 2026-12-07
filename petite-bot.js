@@ -37,12 +37,28 @@ let context=null,dialog=null,state=defaultState(),storageKey='',lang=false;
 function read(){try{const d=JSON.parse(localStorage.getItem(storageKey)||'{}');state={...defaultState(),...d};if(!Array.isArray(state.bots))state.bots=[]}catch{state=defaultState()}}
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));return true}catch{const notice=dialog&&$('#petite-bot-notice',dialog);if(notice)notice.textContent='이 기기에 저장할 공간이 부족해.';return false}}
 function botFor(){return state.bots.find(x=>x.id===state.active)||state.bots[0]}
-function seedBots(p){const left=p.theme?.leftName||'왼쪽 캐릭터',right=p.theme?.rightName||'오른쪽 캐릭터';const modern=/주영|여운|연상.?연하/.test([p.title,left,right].join(' '));const royal=p.id==='99218b68-7440-4747-8bb2-b4b5be5df612';return [{id:'left',name:modern?'허주영':royal?'A':left,style:modern||royal?'cold':'cold',address:'',personality:modern?'무심함, 단답, 관찰형':royal?'냉소적, 절제된 말투':'',rules:'',facts:'',examples:''},{id:'right',name:modern?'심여운':royal?'B':right,style:royal?'formal':'playful',address:modern?'주영 씨':royal?'스승님':'',personality:modern?'능글맞음, 장난스러움':royal?'정중함, 밝음':'',rules:'',facts:'',examples:''}]}
-function parseRules(raw){return String(raw||'').split(/\n/).map(line=>{const i=line.indexOf('=>');if(i<0)return null;return {keys:line.slice(0,i).split('|').map(x=>x.trim()).filter(Boolean),replies:line.slice(i+2).split('|').map(x=>x.trim()).filter(Boolean)}}).filter(x=>x?.keys.length&&x.replies.length)}
+function seedBots(p){const left=p.theme?.leftName||'왼쪽 캐릭터',right=p.theme?.rightName||'오른쪽 캐릭터';const modern=/주영|여운|연상.?연하/.test([p.title,left,right].join(' '));const royal=p.id==='99218b68-7440-4747-8bb2-b4b5be5df612';return [{id:'left',name:modern?'허주영':royal?'A':left,style:modern||royal?'cold':'cold',address:'',personality:modern?'무심함, 단답, 관찰형':royal?'냉소적, 절제된 말투':'',rules:modern?'뭐해|머해 => 일하고 있어.|왜.\n주영 씨|주영씨 => 왜.':royal?'스승님|선생님 => 무슨 일이냐.|말해 보아라.':'',facts:'',examples:''},{id:'right',name:modern?'심여운':royal?'B':right,style:royal?'formal':'playful',address:modern?'주영 씨':royal?'스승님':'',personality:modern?'능글맞음, 장난스러움':royal?'정중함, 밝음':'',rules:modern?'뭐해|머해 => 주영 씨는 뭐 해요?|저요? 쉬고 있었죠.':royal?'안녕|왔어 => 안녕하세요, 스승님.|오셨습니까, 스승님.':'',facts:'',examples:''}]}
+function parseRules(raw,botName=''){
+ const rows=String(raw||'').split(/\n/),rules=[];let prompt='';
+ for(const line of rows){
+  const i=line.indexOf('=>');
+  if(i>=0){const keys=line.slice(0,i).split('|').map(x=>x.trim()).filter(Boolean),replies=line.slice(i+2).split('|').map(x=>x.trim()).filter(Boolean);if(keys.length&&replies.length)rules.push({keys,replies});prompt='';continue}
+  const m=line.match(/^\s*([^:：]{1,32})[:：]\s*(.+)$/);
+  if(!m)continue;
+  if(['나','사용자','상대','user','Q'].includes(m[1].trim()))prompt=m[2];
+  else if(prompt&&(['캐릭터','봇','bot','A','답변'].includes(m[1].trim())||m[1].trim()===botName)){rules.push({keys:[prompt],replies:[m[2].trim()]});prompt=''}
+ }
+ return rules;
+}
+function grams(s,n){const a=jamo(s);return new Set(Array.from({length:Math.max(0,a.length-n+1)},(_,i)=>a.slice(i,i+n)))}
+function overlap(a,b){const x=grams(a,2),y=grams(b,2);if(!x.size||!y.size)return 0;let common=0;for(const k of x)if(y.has(k))common++;return 2*common/(x.size+y.size)}
+function learnedScore(text,key){const base=match(text,key);const tokenScore=overlap(text,key);return Math.max(base,tokenScore*.92)}
+function isQuestion(s){return /[?？]$|(?:뭐|왜|어떻게|언제|어디|누구|몇|어떤|하니|냐|나요|까|했어)\s*$/.test(s)}
+
 function choose(list,last){const options=list.filter(x=>x!==last);const a=options.length?options:list;return a[Math.floor(Math.random()*a.length)]}
 function respond(bot,text,history,notes,prev,mood){
- const normalized=normalize(text);const rules=parseRules([bot.rules,bot.examples,bot.facts].filter(Boolean).join('\n'));
- let best=null;for(const r of rules){const score=Math.max(...r.keys.map(k=>match(text,k)));if(score>=.73&&(!best||score>best.score))best={score,replies:r.replies}}
+ const normalized=normalize(text);const rules=parseRules([bot.rules,bot.examples,bot.facts].filter(Boolean).join('\n'),bot.name);
+ let best=null;for(const r of rules){const score=Math.max(...r.keys.map(k=>learnedScore(text,k)));if(score>=.73&&(!best||score>best.score))best={score,replies:r.replies}}
  if(best)return {text:choose(best.replies,prev),intent:'custom',mood};
  const remember=text.match(/^\s*(?:기억해|기억해줘|기억해 줘|메모해|覚えて)\s*[:：]?\s*(.+)$/);if(remember)return {text:bot.style==='formal'?'기록해 두겠습니다.':bot.style==='cold'?'적어 뒀어.':'좋아, 기억해 둘게.',intent:'save',note:remember[1].slice(0,250),mood};
  const askMemory=/기억.*(뭐|내용|해둔)|저장.*(뭐|내용)|기억 목록/.test(normalized);if(askMemory)return {text:notes.length?(bot.style==='formal'?'기록한 내용입니다.\n':'적어 둔 건 이거야.\n')+notes.map(x=>'· '+x).join('\n'):(bot.style==='formal'?'아직 기록한 내용이 없습니다.':'아직 적어 둔 건 없어.'),intent:'memory',mood};
@@ -50,9 +66,10 @@ function respond(bot,text,history,notes,prev,mood){
  if(/^[ㅋㅎ]{2,}$/.test(normalized))intent='happy';
  if(/^(응|ㅇㅇ|넹|네|웅)$/.test(normalized))intent='agree';
  if(/^(아니|ㄴㄴ|아냐)$/.test(normalized))intent='deny';
- if(/^(뭐해|뭐 해|뭐함|머해|머함)/.test(normalized))intent='ask';
+ if(/^(뭐해|뭐 해|뭐함|머해|머함|뭐하고)/.test(normalized)){const opts=bot.style==='formal'?['지금은 말씀을 듣고 있습니다.','잠깐 쉬고 있었어요.']:bot.style==='cold'?['쉬고 있었어.','별거 안 해.','네 말 듣고 있어.']:bot.style==='playful'?['너랑 얘기하고 있잖아~','잠깐 쉬고 있었지. 너는?']:['쉬고 있었어! 너는 뭐 해?','네 얘기 듣고 있지!'];return {text:choose(opts,prev),intent:'ask',mood}}
  const lastUser=history.filter(x=>x.role==='user').slice(-2,-1)[0]?.text||'';
  if(intent==='fallback'&&normalized.length<=6&&/그거|그게|왜|진짜/.test(normalized)&&lastUser)intent='ask';
+ if(intent==='fallback'&&isQuestion(text))intent='ask';
  const nextMood=intent==='upset'||intent==='tired'?'gentle':intent==='happy'||intent==='hello'?'bright':mood==='gentle'&&intent==='fallback'?'gentle':'neutral';
  const bank=banks[bot.style]||banks.cold;let options=bank[intent]||bank.fallback;
  if(nextMood==='gentle'&&intent==='fallback')options=bank.upset;
@@ -93,8 +110,8 @@ function render(mode='chat'){
  const l=el('label','기본 말투'),s=el('select');for(const [k,v] of [['cold','무뚝뚝 · 단답'],['warm','다정 · 밝음'],['playful','능글 · 장난'],['formal','존댓말 · 차분']]){const o=el('option',v);o.value=k;s.append(o)}s.value=bot.style;s.onchange=()=>{bot.style=s.value;save()};l.append(s);ed.append(l);
  field('반응 규칙 (한 줄에 하나)','rules','textarea','뭐해|머해|뭐함 => 일하고 있어.|왜.');
  field('캐릭터 사실·질문과 답변','facts','textarea','좋아하는 음식|최애 음식 => 커피.');
- field('실제 대사 예시','examples','textarea','안녕|왔어 => 이제 왔냐.|왔어?');
- const actions=el('div','','petite-bot-actions');actions.append(button('완료',()=>render()),button('대화 초기화',()=>{if(confirm('이 캐릭터의 대화 기록을 지울까?')){delete state.chats[bot.id];delete state.last[bot.id];delete state.mood[bot.id];save();render('edit')}}),button('기억 초기화',()=>{if(confirm('저장한 기억을 지울까?')){delete state.notes[bot.id];save()}}),button('캐릭터 삭제',()=>{if(state.bots.length>1&&confirm('캐릭터와 기록을 삭제할까?')){state.bots=state.bots.filter(x=>x.id!==bot.id);delete state.chats[bot.id];delete state.notes[bot.id];delete state.last[bot.id];delete state.mood[bot.id];state.active=state.bots[0].id;save();render('edit')}}));ed.append(actions,el('small','규칙의 왼쪽은 인식할 표현, 오른쪽은 답변 후보야. |로 여러 개를 구분해. 성격 메모는 참고용이며 자유 서술을 자동 학습하지 않아.'));dialog.append(ed);
+ field('실제 대사 예시','examples','textarea','나: 뭐해?\n캐릭터: 별거 안 해.\n나: 안녕\n캐릭터: 왔어?');
+ const actions=el('div','','petite-bot-actions');actions.append(button('완료',()=>render()),button('대화 초기화',()=>{if(confirm('이 캐릭터의 대화 기록을 지울까?')){delete state.chats[bot.id];delete state.last[bot.id];delete state.mood[bot.id];save();render('edit')}}),button('기억 초기화',()=>{if(confirm('저장한 기억을 지울까?')){delete state.notes[bot.id];save()}}),button('캐릭터 삭제',()=>{if(state.bots.length>1&&confirm('캐릭터와 기록을 삭제할까?')){state.bots=state.bots.filter(x=>x.id!==bot.id);delete state.chats[bot.id];delete state.notes[bot.id];delete state.last[bot.id];delete state.mood[bot.id];state.active=state.bots[0].id;save();render('edit')}}));ed.append(actions,el('small','규칙은 왼쪽 표현 => 오른쪽 답변 후보로 적고 |로 나눠. 대사 예시는 나: / 캐릭터: 형식도 지원해. 비슷한 표현은 자모와 글자 조각으로 찾지만, 성격 메모의 자유 서술 자체는 자동 학습하지 않아.'));dialog.append(ed);
  }else{
  const chat=el('div','','petite-bot-chat');chat.setAttribute('role','log');chat.setAttribute('aria-live','polite');const history=state.chats[bot.id]||[];
  function bubble(item){const b=el('div',item.text,'petite-bot-bubble');b.dataset.role=item.role;chat.append(b)}
