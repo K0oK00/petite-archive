@@ -188,3 +188,7 @@ body #app .widget-settings .widget-layout-settings>button{justify-self:start;mar
  body #app .widget-settings .widget-theme-preview{display:none}
  body #app dialog.widget-settings{padding-block:7px}
 }
+
+/* A settings double tap should never also trigger the browser's double-tap zoom. */
+body #app :is(.widget-deck,.widget-frame.can-edit .archive-home-widget,dialog.widget-settings){touch-action:manipulation}
+body #app dialog.widget-settings :is(select,textarea,input){font-size:16px!important}

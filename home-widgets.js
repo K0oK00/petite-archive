@@ -478,7 +478,7 @@
     const protectedTouch = target => !widgetControl(target) && target.closest('h3, p, span, time, strong');
 
     function bindLongPress(frame, card, id) {
-      let gesture, lastTouch, landing;
+      let gesture, touchStart, lastTouch, landing;
       const clearLanding = () => {
         if (!landing) return;
         landing.motion?.cancel();
@@ -624,28 +624,47 @@
         clientX: touch.clientX, clientY: touch.clientY
       });
       frame.addEventListener('touchstart', event => {
-        if (event.touches.length !== 1 || !protectedTouch(event.target)) return;
+        if (event.touches.length !== 1 || !card.contains(event.target) || widgetControl(event.target)) {
+          touchStart = lastTouch = null;
+          return;
+        }
+        const point = touchEvent(event, event.changedTouches[0]);
+        touchStart = { ...point, time: event.timeStamp };
+        if (!protectedTouch(event.target)) return;
         event.preventDefault();
-        start(touchEvent(event, event.changedTouches[0]));
+        start(point);
       }, { passive: false });
       frame.addEventListener('touchmove', event => {
-        const touch = [...event.changedTouches].find(item => 'touch-' + item.identifier === gesture?.pointerId);
+        const touch = Array.from(event.changedTouches).find(item => 'touch-' + item.identifier === gesture?.pointerId);
         if (touch) movePress(touchEvent(event, touch));
+        if (touchStart && Array.from(event.changedTouches).some(item =>
+          'touch-' + item.identifier === touchStart.pointerId &&
+          Math.hypot(item.clientX - touchStart.clientX, item.clientY - touchStart.clientY) > 9)) {
+          touchStart = lastTouch = null;
+        }
       }, { passive: true });
       const endTouch = (event, drop) => {
-        const touch = [...event.changedTouches].find(item => 'touch-' + item.identifier === gesture?.pointerId);
-        if (!touch) return;
-        const point = touchEvent(event, touch);
-        const tap = drop && !gesture.ghost && Math.hypot(point.clientX - gesture.x, point.clientY - gesture.y) < 10;
-        finish(point, drop);
-        if (!tap) { lastTouch = null; return; }
-        if (lastTouch && event.timeStamp - lastTouch.time < 360 &&
-          Math.hypot(point.clientX - lastTouch.x, point.clientY - lastTouch.y) < 25) {
+        const touches = Array.from(event.changedTouches);
+        const dragTouch = touches.find(item => 'touch-' + item.identifier === gesture?.pointerId);
+        const wasLifted = Boolean(gesture?.ghost);
+        if (dragTouch) finish(touchEvent(event, dragTouch), drop);
+
+        const down = touchStart;
+        touchStart = null;
+        const tap = down && touches.find(item => 'touch-' + item.identifier === down.pointerId);
+        if (!drop || wasLifted || !tap || event.timeStamp - down.time >= 275 ||
+          Math.hypot(tap.clientX - down.clientX, tap.clientY - down.clientY) > 9) {
           lastTouch = null;
+          return;
+        }
+        if (lastTouch && event.timeStamp - lastTouch.time < 360 &&
+          Math.hypot(tap.clientX - lastTouch.x, tap.clientY - lastTouch.y) < 25) {
+          lastTouch = null;
+          event.preventDefault();
           showSettings(id);
-        } else lastTouch = { time: event.timeStamp, x: point.clientX, y: point.clientY };
+        } else lastTouch = { time: event.timeStamp, x: tap.clientX, y: tap.clientY };
       };
-      frame.addEventListener('touchend', event => endTouch(event, true));
+      frame.addEventListener('touchend', event => endTouch(event, true), { passive: false });
       frame.addEventListener('touchcancel', event => endTouch(event, false));
       frame.addEventListener('pointerup', event => finish(event, true));
       frame.addEventListener('pointercancel', event => finish(event, false));
@@ -839,25 +858,8 @@
 
     function bindQuickSettings(card, id) {
       if (!account) return;
-      const isControl = event => event.target.closest('button, input, select, textarea, a');
       card.ondblclick = event => {
-        if (!isControl(event)) showSettings(id);
-      };
-      let start, lastTap;
-      card.onpointerdown = event => {
-        if (event.pointerType === 'touch' && !isControl(event) && !protectedTouch(event.target)) start = event;
-      };
-      card.onpointercancel = () => { start = lastTap = null; };
-      card.onpointerup = event => {
-        const down = start;
-        start = null;
-        if (!down || down.pointerId !== event.pointerId || isControl(event) ||
-          Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > 10) return;
-        if (lastTap && event.timeStamp - lastTap.timeStamp < 360 &&
-          Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 25) {
-          lastTap = null;
-          showSettings(id);
-        } else lastTap = event;
+        if (!widgetControl(event.target) && !settings.open) showSettings(id);
       };
     }
 
