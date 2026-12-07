@@ -102,10 +102,16 @@ body #app .widget-palette-swatch{
 }
 .widget-palette-swatch span{width:7px;height:12px;border-radius:3px}
 body #app .widget-settings-fields input[type=color]{height:28px;padding:2px}
-.widget-frame.can-edit .archive-home-widget{
- user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+.widget-frame.can-edit .archive-home-widget,
+.widget-frame.can-edit .archive-home-widget *{
+ user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important
 }
 .widget-frame.can-edit .archive-home-widget h3{touch-action:none;cursor:grab}
 @media(prefers-reduced-motion:no-preference){
  .widget-free-layout>.widget-frame:not(.widget-lifted){transition:left 140ms ease-out,top 140ms ease-out}
+}
+
+@media(prefers-reduced-motion:no-preference){
+ .widget-frame.can-edit .archive-home-widget{transition:transform 180ms cubic-bezier(.2,.8,.25,1)}
+ .widget-frame.widget-pressing .archive-home-widget{transform:scale(.978)}
 }

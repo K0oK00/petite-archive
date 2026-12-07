@@ -324,8 +324,18 @@
       return result;
     }
 
+    const widgetControl = target => target.closest('button, a, input, select, textarea');
+    const protectedTouch = target => !widgetControl(target) && target.closest('h3, p, span, time, strong');
+
     function bindLongPress(frame, card, id) {
-      let gesture;
+      let gesture, lastTouch, landing;
+      const clearLanding = () => {
+        if (!landing) return;
+        landing.motion?.cancel();
+        landing.ghost.remove();
+        frame.classList.remove('widget-lifted');
+        landing = null;
+      };
       const placeAt = (active, event) => {
         const area = deck.getBoundingClientRect();
         const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
@@ -341,30 +351,49 @@
         const active = gesture;
         gesture = null;
         clearTimeout(active.timer);
+        frame.classList.remove('widget-pressing');
         if (!active.ghost) return;
         const positions = drop && active.moved ? placeAt(active, event) : null;
-        active.ghost.remove();
-        frame.classList.remove('widget-lifted');
         preview = null;
         if (positions) {
           state.placements[layoutKey()] = { ...state.placements[layoutKey()], ...positions };
           save();
-          play(card, 'float');
         }
         arrange();
+        landing = { ghost: active.ghost };
+        const ghost = active.ghost;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches || !ghost.animate) {
+          clearLanding();
+          return;
+        }
+        const destination = frame.getBoundingClientRect();
+        ghost.querySelector('.archive-home-widget')?.animate?.(
+          [{ transform: 'scale(1.045)' }, { transform: 'scale(1)' }],
+          { duration: 240, easing: 'ease-out', fill: 'forwards' }
+        );
+        landing.motion = ghost.animate([
+          { transform: ghost.style.transform || 'translate3d(0,0,0)' },
+          { transform: 'translate3d(' + (destination.left - active.left) + 'px,' +
+            (destination.top - active.top) + 'px,0)' }
+        ], { duration: 240, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' });
+        landing.motion.onfinish = clearLanding;
       };
-      frame.addEventListener('pointerdown', event => {
-        if (!card.contains(event.target)) return;
-        if (event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
-        if (gesture) clearTimeout(gesture.timer);
+      const start = event => {
+        if (gesture) return;
+        clearLanding();
+        if (!card.contains(event.target) || widgetControl(event.target)) return;
         const box = frame.getBoundingClientRect();
         const active = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-          width: box.width, grabX: event.clientX - box.left, grabY: event.clientY - box.top };
+          width: box.width, left: box.left, top: box.top,
+          grabX: event.clientX - box.left, grabY: event.clientY - box.top };
         gesture = active;
+        frame.classList.add('widget-pressing');
         active.timer = setTimeout(() => {
           if (gesture !== active || !frame.isConnected) return;
-          try { frame.setPointerCapture(active.pointerId); }
-          catch { gesture = null; return; }
+          if (event.pointerType !== 'manual-touch') {
+            try { frame.setPointerCapture(active.pointerId); }
+            catch { finish(event, false); return; }
+          }
           active.positions = snapshot();
           active.minHeight = deck.getBoundingClientRect().height;
           const selection = window.getSelection?.();
@@ -380,15 +409,20 @@
           });
           wrap.append(ghost);
           active.ghost = ghost;
+          frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
           ghost.querySelector('.archive-home-widget')?.animate?.(
-            [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }],
+            [{ transform: 'scale(.978)' }, { transform: 'scale(1.045)' }],
             { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160, fill: 'forwards' }
           );
         }, 420);
+      };
+      frame.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || (event.pointerType === 'touch' && protectedTouch(event.target))) return;
+        start(event);
       });
       frame.addEventListener('contextmenu', event => {
-        if (card.contains(event.target) && !event.target.closest('button, a, input, select, textarea')) event.preventDefault();
+        if (card.contains(event.target)) event.preventDefault();
       });
       frame.addEventListener('selectstart', event => {
         if (card.contains(event.target)) event.preventDefault();
@@ -396,7 +430,7 @@
       frame.addEventListener('dragstart', event => {
         if (card.contains(event.target)) event.preventDefault();
       });
-      frame.addEventListener('pointermove', event => {
+      const movePress = event => {
         if (gesture?.pointerId !== event.pointerId) return;
         const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
         if (!gesture.ghost) {
@@ -407,11 +441,41 @@
         gesture.moved = true;
         gesture.ghost.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
         placeAt(gesture, event);
+      };
+      frame.addEventListener('pointermove', movePress);
+      const touchEvent = (event, touch) => ({
+        target: event.target, pointerType: 'manual-touch', pointerId: 'touch-' + touch.identifier,
+        clientX: touch.clientX, clientY: touch.clientY
       });
+      frame.addEventListener('touchstart', event => {
+        if (event.touches.length !== 1 || !protectedTouch(event.target)) return;
+        event.preventDefault();
+        start(touchEvent(event, event.changedTouches[0]));
+      }, { passive: false });
+      frame.addEventListener('touchmove', event => {
+        const touch = [...event.changedTouches].find(item => 'touch-' + item.identifier === gesture?.pointerId);
+        if (touch) movePress(touchEvent(event, touch));
+      }, { passive: true });
+      const endTouch = (event, drop) => {
+        const touch = [...event.changedTouches].find(item => 'touch-' + item.identifier === gesture?.pointerId);
+        if (!touch) return;
+        const point = touchEvent(event, touch);
+        const tap = drop && !gesture.ghost && Math.hypot(point.clientX - gesture.x, point.clientY - gesture.y) < 10;
+        finish(point, drop);
+        if (!tap) { lastTouch = null; return; }
+        if (lastTouch && event.timeStamp - lastTouch.time < 360 &&
+          Math.hypot(point.clientX - lastTouch.x, point.clientY - lastTouch.y) < 25) {
+          lastTouch = null;
+          showSettings(id);
+        } else lastTouch = { time: event.timeStamp, x: point.clientX, y: point.clientY };
+      };
+      frame.addEventListener('touchend', event => endTouch(event, true));
+      frame.addEventListener('touchcancel', event => endTouch(event, false));
       frame.addEventListener('pointerup', event => finish(event, true));
       frame.addEventListener('pointercancel', event => finish(event, false));
       frame.addEventListener('lostpointercapture', event => finish(event, false));
       return () => {
+        clearLanding();
         if (!gesture) return;
         clearTimeout(gesture.timer);
         if (gesture.ghost) preview = null;
@@ -516,7 +580,7 @@
       };
       let start, lastTap;
       card.onpointerdown = event => {
-        if (event.pointerType === 'touch' && !isControl(event)) start = event;
+        if (event.pointerType === 'touch' && !isControl(event) && !protectedTouch(event.target)) start = event;
       };
       card.onpointercancel = () => { start = lastTap = null; };
       card.onpointerup = event => {
