@@ -77,7 +77,7 @@
     const popover = typeof panel.showPopover === 'function';
     if (popover) panel.setAttribute('popover', 'manual');
 
-    let pinned, frame;
+    let pinned, frame, moving=false;
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     function position(left, top) {
       const width = panel.offsetWidth, height = panel.offsetHeight;
@@ -89,6 +89,7 @@
     }
     function place() {
       if (!anchor.isConnected || !anchor.getClientRects().length) return close();
+      if(moving)return;
       if (pinned) { pinned = position(pinned.x, pinned.y); return; }
       const rect = anchor.getBoundingClientRect();
       const side = rect.right + panel.offsetWidth + 16 <= document.documentElement.clientWidth;
@@ -123,7 +124,12 @@
       onClose();
     }
     function bind(handle, horizontal, vertical) {
-      pointer(handle, point => ({ x: point.clientX, y: point.clientY, box: panel.getBoundingClientRect() }),
+      pointer(handle, point => {
+        const box=panel.getBoundingClientRect();
+        moving=true;panel.classList.add('is-dragging');
+        pinned=position(box.left,box.top);
+        return {x:point.clientX,y:point.clientY,box};
+      },
         (gesture, point) => {
           const { box } = gesture;
           const dx = point.clientX - gesture.x, dy = point.clientY - gesture.y;
@@ -135,9 +141,10 @@
             ? position(box.left + dx, box.top + dy)
             : position(horizontal < 0 ? box.right - panel.offsetWidth : box.left,
               vertical < 0 ? box.bottom - panel.offsetHeight : box.top);
-        }, () => {});
+        }, () => {moving=false;panel.classList.remove('is-dragging');});
     }
     bind(grip, 0, 0);
+    title.style.touchAction='none';bind(title,0,0);
     for (const [edge, x, y] of [['n',0,-1],['ne',1,-1],['e',1,0],['se',1,1],['s',0,1],['sw',-1,1],['w',-1,0],['nw',-1,-1]]) {
       const handle = document.createElement('span');
       handle.className = 'widget-settings-edge widget-settings-edge-' + edge;
@@ -180,16 +187,17 @@
       return item;
     };
     const key = 'petite-home-widgets-v1:' + account + ':' + scope;
-    const ids = ['calendar', 'recent', 'memo', 'favorites', 'anniversary', 'random'];
+    const ids = ['calendar', 'recent', 'memo', 'favorites', 'anniversary', 'random','clock','today','countdown','yearProgress','quote'];
     const titles = {
       calendar: t('달력', 'カレンダー'),
       recent: t('최근 추가한 페어', '最近追加したペア'),
       memo: t('한 줄 메모', 'ひとことメモ'),
       favorites: t('즐겨찾기', 'お気に入り'),
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
-      random: t('랜덤 페어', 'ランダムペア')
+      random: t('랜덤 페어', 'ランダムペア'),
+      clock:t('디지털 시계','デジタル時計'),today:t('오늘 날짜','今日の日付'),countdown:t('디데이','カウントダウン'),yearProgress:t('올해의 진행률','今年の進捗'),quote:t('문구·한마디','ひとこと')
     };
-    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {} };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{} };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -209,6 +217,55 @@
       }
     }
 
+    const liveTypes=['clock','today','countdown','yearProgress','quote'];
+    function makeLive(type){
+      const card=el('section','','archive-home-widget widget-live-card');
+      card.dataset.liveType=type;
+      card.append(el('h3',titles[type]),el('div','','widget-live-value'),el('p','','widget-live-caption'));
+      if(type==='yearProgress'){const track=el('div','','widget-live-track');track.append(el('span'));card.append(track)}
+      return card;
+    }
+    function paintTitle(id,card){
+      const title=card.querySelector('h3');if(!title)return;
+      const config=state.widgetTitles[id]||{};
+      title.textContent=typeof config.text==='string'?config.text:titles[id];
+      title.hidden=config.visible===false||title.textContent==='';
+      if(typeOf(id)==='calendar')card.petiteCalendarOrder?.();
+    }
+    function paintLive(id,now=new Date()){
+      const type=typeOf(id),card=sections[id];
+      if(!liveTypes.includes(type)||!card)return;
+      const config=state.widgetContent[id]||{},value=card.querySelector('.widget-live-value'),caption=card.querySelector('.widget-live-caption');
+      let main='',sub='';
+      const locale=ja?'ja-JP':'ko-KR';
+      if(type==='clock'){
+        const h=now.getHours(),pad=n=>String(n).padStart(2,'0');
+        main=pad(config.hour12?(h%12||12):h)+':'+pad(now.getMinutes())+(config.seconds===false?'':':'+pad(now.getSeconds()));
+        sub=[config.hour12?(h<12?'AM':'PM'):'',config.date===false?'':new Intl.DateTimeFormat(locale,{month:'long',day:'numeric',weekday:'short'}).format(now)].filter(Boolean).join(' · ');
+        card.dataset.clockFont=config.font||'mono';
+      }else if(type==='today'){
+        main=new Intl.DateTimeFormat(locale,{month:'long',day:'numeric'}).format(now);
+        sub=new Intl.DateTimeFormat(locale,{year:'numeric',weekday:'long'}).format(now);
+      }else if(type==='countdown'){
+        const date=String(config.target||'');
+        if(/^\d{4}-\d{2}-\d{2}$/.test(date)){
+          const [y,m,d]=date.split('-').map(Number);
+          const days=Math.round((Date.UTC(y,m-1,d)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);
+          main=days===0?'D-DAY':days>0?'D-'+days:'D+'+(-days);
+          sub=config.caption||date;
+        }else{main='D-?';sub=t('날짜를 설정해 줘','日付を設定してください')}
+      }else if(type==='yearProgress'){
+        const start=new Date(now.getFullYear(),0,1),end=new Date(now.getFullYear()+1,0,1),pct=Math.max(0,Math.min(100,(now-start)/(end-start)*100));
+        main=pct.toFixed(1)+'%';sub=String(now.getFullYear());
+        card.querySelector('.widget-live-track span').style.width=pct+'%';
+      }else{
+        main=config.text??t('좋아하는 문장을 적어 봐.','好きな言葉を書いてみよう。');sub=config.caption||'';
+        card.dataset.quoteAlign=config.align||'center';
+      }
+      if(value.textContent!==main)value.textContent=main;
+      if(caption.textContent!==sub)caption.textContent=sub;
+      caption.hidden=!sub;
+    }
     function createSections() {
     const memo = el('section', '', 'archive-home-widget');
     const memoText = el('p', '', 'widget-memo-text');
@@ -254,11 +311,11 @@
     pick.disabled = !rows.length;
     random.append(el('h3', titles.random), pick, drawResult);
     if (!rows.length) random.append(el('p', t('아직 등록된 페어가 없어.', 'まだペアがありません。')));
-    return { memo, favorites, anniversary, random };
+    return { memo, favorites, anniversary, random, ...Object.fromEntries(liveTypes.map(type=>[type,makeLive(type)])) };
     }
     const sections = { calendar, recent, ...createSections() };
     function createInstance(id,type){
-      const card=type==='calendar'?makeCalendar():type==='recent'?makeRecent():createSections()[type];
+      const card=type==='calendar'?makeCalendar():type==='recent'?makeRecent():liveTypes.includes(type)?makeLive(type):createSections()[type];
       sections[id]=card;
       titles[id]=titles[type];
       return card;
@@ -332,6 +389,8 @@
       (!target.closest('button') && target.closest('.widget-settings-header, .widget-settings-grip'));
     function startSettingsDrag(id, x, y, edge = '') {
       const box = settings.getBoundingClientRect();
+      settings.classList.add('is-dragging');
+      settingsPositionOverride=paintSettingsPosition({left:box.left,top:box.top},box);
       settingsDrag = { id, startX: x, startY: y, left: box.left, top: box.top,
         width: box.width, height: box.height, edge };
     }
@@ -339,7 +398,6 @@
       if (settingsDrag?.id !== id) return;
       const { edge, startX, startY, left, top, width, height } = settingsDrag;
       const dx = x - startX, dy = y - startY;
-      if (!settings.classList.contains('is-dragging') && Math.hypot(dx, dy) < 4) return;
       settings.classList.add('is-dragging');
       if (!edge) {
         settingsPositionOverride = paintSettingsPosition({ left: left + dx, top: top + dy }, settingsDrag);
@@ -755,6 +813,7 @@
       card.dataset.tone = hex(tone) ? 'custom' : tone;
       card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
       applyAppearance(id, card);
+      paintTitle(id,card);paintLive(id);
       arrange();
       if(typeOf(id)==='memo')card.querySelector('.widget-memo-text').textContent = (id==='memo'?state.memo:state.memos[id]) || t('아직 적어둔 메모가 없어.', 'メモはまだありません。');
     }
@@ -1478,6 +1537,32 @@
         ['photo', t('사진·움짤', '写真・GIF'), calendarPhotoSettings(id)],
         ['order', t('내부 배치','内部配置'),calendarOrderSettings(id)]
       );
+      const textPage=el('div','','widget-settings-page');
+      const titleConfig=state.widgetTitles[id]||{};
+      const titleField=el('label',t('위젯 제목','ウィジェットのタイトル')),titleInput=el('input');
+      titleInput.type='text';titleInput.maxLength=100;titleInput.value=titleConfig.text??titles[id];
+      function changeTitle(patch){state.widgetTitles[id]={...(state.widgetTitles[id]||{}),...patch};paintTitle(id,card);save();arrange()}
+      titleInput.oninput=()=>changeTitle({text:titleInput.value});titleField.append(titleInput);
+      const titleToggle=el('label',t('제목 표시','タイトルを表示')),titleCheck=el('input');
+      titleCheck.type='checkbox';titleCheck.checked=titleConfig.visible!==false;titleCheck.onchange=()=>changeTitle({visible:titleCheck.checked});titleToggle.prepend(titleCheck);
+      textPage.append(titleField,titleToggle);
+      if(liveTypes.includes(typeOf(id))){
+        const cfg=state.widgetContent[id]||{};
+        function changeContent(patch){state.widgetContent[id]={...(state.widgetContent[id]||{}),...patch};paintLive(id);save();arrange()}
+        function toggle(label,key,checked){const row=el('label',label),input=el('input');input.type='checkbox';input.checked=checked;input.onchange=()=>changeContent({[key]:input.checked});row.prepend(input);textPage.append(row)}
+        function field(label,key,type='text'){const row=el('label',label),input=el(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=cfg[key]||'';input.maxLength=500;input.oninput=()=>changeContent({[key]:input.value});row.append(input);textPage.append(row)}
+        switch(typeOf(id)){
+          case 'clock':
+            toggle(t('초 표시','秒を表示'),'seconds',cfg.seconds!==false);
+            toggle(t('12시간제','12時間制'),'hour12',cfg.hour12===true);
+            toggle(t('날짜 표시','日付を表示'),'date',cfg.date!==false);
+            textPage.append(choice(t('시계 글씨체','時計の文字'),[['mono',t('디지털','デジタル')],['soft',t('기본','標準')],['round',t('둥근 숫자','丸い数字')]],cfg.font||'mono',font=>changeContent({font})));
+            break;
+          case 'countdown':field(t('기준 날짜','基準日'),'target','date');field(t('설명','説明'),'caption');break;
+          case 'quote':field(t('문구','文章'),'text','textarea');field(t('작은 설명','小さな説明'),'caption');textPage.append(choice(t('글자 정렬','文字揃え'),[['left',t('왼쪽','左')],['center',t('가운데','中央')],['right',t('오른쪽','右')]],cfg.align||'center',align=>changeContent({align})));break;
+        }
+      }
+      pages.push(['text',t('제목·내용','タイトル・内容'),textPage]);
       const previewCard = el('div', '', 'archive-home-widget widget-theme-preview');
       if (typeOf(id) === 'calendar') {
         const art = el('div', '', 'widget-calendar-illustration');
@@ -1644,7 +1729,7 @@
         observer?.unobserve(sections[id]);
         if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);if(data){data.disposed=true;++data.revision;releaseCalendarGif(data);calendarGifStore(data.photoKey,'delete').catch(()=>{})}try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
         delete state.instances[id];
-        for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos'])delete state[field][id];
+        for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos','widgetTitles','widgetContent'])delete state[field][id];
         for(const positions of Object.values(state.placements))delete positions[id];
         state.visible=state.visible.filter(x=>x!==id);state.order=state.order.filter(x=>x!==id);
         delete sections[id];delete titles[id];calendarPhotoStates.delete(id);
@@ -1658,7 +1743,7 @@
         input.value = (id==='memo'?state.memo:state.memos[id]) || '';
         input.oninput = () => { if(id==='memo')state.memo=input.value;else state.memos[id]=input.value; styleCard(id, card); save(); };
         label.append(input);
-        pages.push(['memo', t('메모', 'メモ'), label]);
+        textPage.append(label);
       }
       const tabs = el('div', '', 'widget-settings-tabs');
       tabs.setAttribute('aria-label', t('설정 항목', '設定項目'));
@@ -1724,6 +1809,7 @@
     }
 
     function placeSettings(makeRoom = false) {
+      if(settingsDrag)return;
       if (settingsPositionOverride) {
         if (!settingsDrag) settingsPositionOverride = paintSettingsPosition(settingsPositionOverride, settings.getBoundingClientRect());
         return;
@@ -1897,10 +1983,12 @@
     }
 
     draw();
+    const liveTimer=setInterval(()=>{if(!wrap.isConnected)return;const now=new Date();for(const id of state.visible)paintLive(id,now)},1000);
     for (const id of state.visible) {
       if (sections[id]) play(sections[id], state.effects[id] || 'fade');
     }
     return () => {
+      clearInterval(liveTimer);
       closeSettings();
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();

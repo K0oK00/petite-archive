@@ -738,3 +738,20 @@ body #app .widget-calendar-photo-toggle[hidden],body #app .widget-calendar-media
 [data-calendar-shape=desk] .widget-calendar-content[data-fixed-height=true]:not([data-custom-order=true])>.archive-widget-heading{grid-area:3/1/4/2}
 [data-calendar-shape=desk] .widget-calendar-content[data-fixed-height=true]:not([data-custom-order=true])>.archive-calendar-grid{grid-area:3/2/4/3}
 [data-calendar-shape=desk] .widget-calendar-content[data-fixed-height=true]:not([data-custom-order=true])>.archive-calendar-events{grid-area:4/1/5/-1}
+
+/* Custom titles and additional widgets share the existing appearance controls. */
+body #app .archive-home-widget h3[hidden],body #app .widget-live-caption[hidden]{display:none!important}
+.widget-live-card{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0}
+.widget-live-value{font-size:clamp(16px,5cqi,34px);font-weight:650;line-height:1.25;letter-spacing:-.035em;text-align:center;overflow-wrap:anywhere;color:var(--widget-text,var(--ui-ink))}
+.widget-live-card{container-type:inline-size}
+.widget-live-caption{text-align:center;font-size:11px;line-height:1.4}
+.widget-live-card[data-live-type=clock] .widget-live-value{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(11px,12cqi,64px);font-family:ui-monospace,monospace}
+.widget-live-card[data-clock-font=soft] .widget-live-value{font-family:var(--ui-font)}
+.widget-live-card[data-clock-font=round] .widget-live-value{font-family:ui-rounded,'Arial Rounded MT Bold',sans-serif}
+.widget-live-card[data-live-type=quote] .widget-live-value{font-size:clamp(13px,7cqi,24px);white-space:pre-wrap;font-weight:500}
+.widget-live-card[data-quote-align=left] :is(.widget-live-value,.widget-live-caption){text-align:left}
+.widget-live-card[data-quote-align=right] :is(.widget-live-value,.widget-live-caption){text-align:right}
+.widget-live-track{height:7px;border-radius:8px;background:var(--ui-soft);overflow:hidden}
+.widget-live-track span{display:block;height:100%;border-radius:inherit;background:var(--widget-accent,var(--ui-accent))}
+body #app .widget-settings.is-dragging{animation:none!important;transition:none!important;transform:none!important;will-change:left,top}
+body #app .widget-settings :is(.widget-settings-grip,.widget-settings-header,.widget-settings-header h3){touch-action:none}
