@@ -1348,8 +1348,8 @@ function paintPetiteBanner(banner,decor,scope,loadImage=true){
  banner.style.setProperty('--banner-color',/^#[0-9a-f]{6}$/i.test(decor.bannerColor||'')?decor.bannerColor:'var(--ui-soft)');
  banner.style.setProperty('--banner-text-color',/^#[0-9a-f]{6}$/i.test(decor.bannerTextColor||'')?decor.bannerTextColor:'');
  banner.querySelectorAll(':scope > .hero-caption,:scope > .hero-day').forEach(child=>child.remove());
- if(decor.bannerTextVisible!=='off'){
-  const caption=node('div',decor.bannerText||(scope==='home'?'Petite Archive':$('heading').textContent));
+ if(decor.bannerTextVisible!=='off'&&(scope==='home'||String(decor.bannerText||'').trim())){
+  const caption=node('div',decor.bannerText||(scope==='home'?'Petite Archive':''));
   caption.className='hero-caption';banner.prepend(caption);
  }
  if(decor.dday){
@@ -3223,7 +3223,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 </style>
 <link rel="stylesheet" href="./home-widgets.css?v=50">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=57"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=58"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
