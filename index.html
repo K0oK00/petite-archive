@@ -811,7 +811,7 @@ function renderArchiveHomeWidgets(rows){
  const language=ja?'ja-JP':'ko-KR';
  const wrap=node('div','');wrap.className='archive-home-widgets';
  const calendar=node('section','');calendar.className='archive-home-widget';
- const recent=node('section','');recent.className='archive-home-widget';
+ const recent=node('section','');recent.className='archive-home-widget widget-recent';
  wrap.append(calendar,recent);
 
  const now=new Date();
@@ -899,6 +899,18 @@ function renderArchiveHomeWidgets(rows){
   link.append(date);recent.append(link);
  }
  if(!latest.length)recent.append(node('p',ja?'まだペアがありません。':'아직 등록된 페어가 없어.'));
+ if(window.mountPetiteWidgets){
+  window.mountPetiteWidgets(wrap,{
+   calendar,recent,rows,ja,
+   account:$('app').classList.contains('archive-guest')?null:user?.id,
+   scope:homeTarget==='room'?room:'home',
+   pairButton:item=>{
+    const button=calendarButton(item.title,item.title,run(()=>openItem(item)));
+    button.classList.add('widget-pair-link');
+    return button;
+   }
+  });
+ }
  return wrap;
 }
 function renderHomeShelf(rows,categories=[]){
@@ -911,7 +923,7 @@ function renderHomeShelf(rows,categories=[]){
   }
   if(categories.length)root.append(categoryGrid);
  }
- const h=node('div','');h.className='petite-shelf-heading';h.append(node('strong',homeTarget==='room'?(room==='private'?'혼놀 자관':'공유 페어'):'페어 모음'));const more=node('button','전체 보기 ›');more.type='button';more.onclick=run(()=>jump('all'));h.append(more);root.append(h);const grid=node('div','');grid.className='petite-shelf-grid';for(const p of rows.slice(0,6))grid.append(petitePairCard(p));if(!rows.length)grid.append(node('p','아직 등록된 페어가 없어요.'));root.append(grid,renderArchiveHomeWidgets(rows))
+ const h=node('div','');h.className='petite-shelf-heading';h.append(node('strong',homeTarget==='room'?(room==='private'?'혼놀 자관':'공유 페어'):'페어 모음'));const more=node('button','전체 보기 ›');more.type='button';more.onclick=run(()=>jump('all'));h.append(more);root.append(h);const grid=node('div','');grid.className='petite-shelf-grid';for(const p of rows.slice(0,6))grid.append(petitePairCard(p));if(!rows.length)grid.append(node('p','아직 등록된 페어가 없어요.'));const widgets=renderArchiveHomeWidgets(rows);if(widgets.dataset.placement==='before')root.insertBefore(widgets,h);root.append(grid);if(widgets.dataset.placement!=='before')root.append(widgets)
 }
 const petiteDecorDefaults={pattern:'dot',frame:'soft',title:'',subtitle:'',banner:''};
 function petiteDecorApply(raw,scope){
@@ -2253,7 +2265,7 @@ body #app .archive-calendar-day.has-anniversary{
 .archive-calendar-events>span{font-size:11px;color:var(--ui-muted)}
 .archive-calendar-events>p{grid-column:1/-1}
 body #app .archive-calendar-events button{text-align:left;overflow-wrap:anywhere}
-body #app .archive-home-widget:last-child>button{
+body #app .archive-home-widget.widget-recent>button{
  display:flex;
  justify-content:space-between;
  gap:8px;
@@ -2264,11 +2276,9 @@ body #app .archive-home-widget:last-child>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
+<link rel="stylesheet" href="./home-widgets.css?v=1">
+<script src="./home-widgets.js?v=1"></script>
 <style id="archive-navigation-icons">
-html body #app>.petite-sitebar #landingBack :is(.side-en-v37,.side-ko-v37){
- display:none!important;
-}
-body #app>.petite-sitebar #landingBack::before{margin-bottom:0!important}
 body #app>.petite-sitebar :is(button,.petite-settings-icon)[style*="--archive-menu-icon"]::before{
  content:''!important;
  display:block!important;
@@ -2285,20 +2295,16 @@ body #app>.petite-sitebar .petite-settings-icon[style*="--archive-menu-icon"]{fo
 <script>
 (()=>{
  const icons={
-  '#landingBack':'M3 7h7l2 2h9v10H3zm0 5h18m-7 3h4',
   '#privateRoom':'M6 4h11a2 2 0 0 1 2 2v14H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3m-3 13a3 3 0 0 1 3-3h12m-9-5h5',
   '#sharedRoom':'M12 20.3 4.5 13a4.5 4.5 0 0 1 6.4-6.3L12 8l1.1-1.3a4.5 4.5 0 0 1 6.4 6.3z',
   '#nav [data-view="solo"]':'M5 20c1-7 5-12 13-15 .2 8-3 13-9 13H6m4-4 5-4',
-  '#nav [data-view="shared"]':'M10 8 8 6a4 4 0 0 0-6 6l4 4a4 4 0 0 0 6-1m2 1 2 2a4 4 0 0 0 6-6l-4-4a4 4 0 0 0-6 1m-3 6 6-6',
+  '#nav [data-view="shared"]':'M4 7h12v13H4zm4-3h12v13m-13-5h6m-6 4h4',
   '#nav [data-view="all"],#home':'M4 7h16v13H4zm2-3h12M8 11h8m-8 4h6',
   '#nav [data-view="favorite"]':'M7 4h10v16l-5-3.6L7 20z',
   '#logout':'M11 5H5v14h6m-1-7h10m-3-3 3 3-3 3',
   '.petite-settings-icon,#petiteDecorToggle':'M4 7h16M8 5v4m-4 3h16m-5-2v4M4 17h16m-10-2v4'
  };
  function setIcons(){
-  const archiveEntrance=document.getElementById('landingBack');
-  archiveEntrance.setAttribute('aria-label','갠홈 첫 화면');
-  archiveEntrance.title='갠홈 첫 화면';
   for(const [selector,path] of Object.entries(icons)){
    const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="'+path+'"/></svg>';
    for(const element of document.querySelectorAll('.petite-sitebar :is('+selector+')')){
