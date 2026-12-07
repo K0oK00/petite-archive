@@ -273,6 +273,29 @@
         }];
       }));
     }
+    // Sample a damped spring for Web Animations so each frame can stay on the compositor.
+    function springResponse(t, stiffness, damping) {
+      const decay = damping / 2;
+      const frequency = Math.sqrt(stiffness - decay * decay);
+      return 1 - Math.exp(-decay * t) *
+        (Math.cos(frequency * t) + decay / frequency * Math.sin(frequency * t));
+    }
+    function springMotion(element, transform, { duration, stiffness, damping, fill = 'none' }) {
+      const samples = Math.ceil(duration / 1000 * 60);
+      const frames = Array.from({ length: samples + 1 }, (_, i) => {
+        const offset = i / samples;
+        const progress = i === samples ? 1 : springResponse(offset * duration / 1000, stiffness, damping);
+        return { offset, transform: transform(progress) };
+      });
+      return element.animate(frames, { duration, fill });
+    }
+    const nudgeSpring = { duration: 430, stiffness: 290, damping: 27 };
+    const liftSpring = { duration: 390, stiffness: 330, damping: 27, fill: 'both' };
+    const dropSpring = { duration: 460, stiffness: 280, damping: 27, fill: 'both' };
+    const translate = (x, y) => 'translate3d(' + x + 'px,' + y + 'px,0)';
+    const scale = value => 'scale(' + value + ')';
+    const mix = (from, to, progress) => from + (to - from) * progress;
+
     let preview = null;
     const shifts = new WeakMap();
     function setWidgetPosition(frame, x, y, origin) {
@@ -289,10 +312,8 @@
       const after = frame.getBoundingClientRect();
       const dx = before.left - after.left, dy = before.top - after.top;
       if (Math.hypot(dx, dy) < 2) return;
-      shifts.set(frame, frame.animate([
-        { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0)' },
-        { transform: 'translate3d(0,0,0)' }
-      ], { duration: 240, easing: 'cubic-bezier(.2,.85,.25,1)' }));
+      shifts.set(frame, springMotion(frame, progress =>
+        translate(dx * (1 - progress), dy * (1 - progress)), nudgeSpring));
     }
 
     function arrange() {
@@ -393,17 +414,19 @@
           return;
         }
         const destination = frame.getBoundingClientRect();
-        ghost.querySelector('.archive-home-widget')?.animate?.(
-          [
-            { transform: 'scale(1.025) rotate(-1deg)' },
-            { transform: 'scale(1) rotate(0deg)' }
-          ], { duration: 270, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' }
-        );
-        landing.motion = ghost.animate([
-          { transform: ghost.style.transform || 'translate3d(0,0,0)' },
-          { transform: 'translate3d(' + (destination.left - active.left) + 'px,' +
-            (destination.top - active.top) + 'px,0)' }
-        ], { duration: 270, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' });
+        const ghostCard = ghost.querySelector('.archive-home-widget');
+        const fromX = active.drawnX || 0, fromY = active.drawnY || 0;
+        const toX = destination.left - active.left, toY = destination.top - active.top;
+        const liftTime = Number(active.lift?.currentTime) || 0;
+        const liftProgress = liftTime >= liftSpring.duration ? 1 :
+          springResponse(liftTime / 1000, liftSpring.stiffness, liftSpring.damping);
+        const fromScale = active.lift ? mix(.978, 1.035, liftProgress) : 1;
+        active.lift?.cancel();
+        if (ghostCard?.animate) {
+          springMotion(ghostCard, progress => scale(mix(fromScale, 1, progress)), dropSpring);
+        }
+        landing.motion = springMotion(ghost, progress =>
+          translate(mix(fromX, toX, progress), mix(fromY, toY, progress)), dropSpring);
         landing.motion.onfinish = clearLanding;
       };
       const start = event => {
@@ -445,13 +468,10 @@
           active.ghost = ghost;
           frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
-          ghost.querySelector('.archive-home-widget')?.animate?.(
-            [
-              { transform: 'scale(.978) rotate(0deg)' },
-              { transform: 'scale(1.025) rotate(-1deg)' }
-            ], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170,
-              easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' }
-          );
+          const ghostCard = ghost.querySelector('.archive-home-widget');
+          if (ghostCard?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            active.lift = springMotion(ghostCard, progress => scale(mix(.978, 1.035, progress)), liftSpring);
+          }
         }, 420);
       };
       frame.addEventListener('pointerdown', event => {
@@ -484,8 +504,10 @@
           if (gesture !== active) return;
           const point = active.point;
           const x = point.clientX - active.x, y = point.clientY - active.y;
-          active.ghost.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-          if (!active.lastLayout || Math.hypot(x - active.lastLayout.x, y - active.lastLayout.y) >= 12) {
+          active.drawnX = x;
+          active.drawnY = y;
+          active.ghost.style.transform = translate(x, y);
+          if (!active.lastLayout || Math.hypot(x - active.lastLayout.x, y - active.lastLayout.y) >= 8) {
             active.lastLayout = { x, y };
             placeAt(active, point);
           }
