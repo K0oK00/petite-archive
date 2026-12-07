@@ -1029,6 +1029,7 @@
       }));
       drawOrder();return panel;
     }
+    // Reflow the logical canvas to the selected aspect ratio, then scale it uniformly.
     function fitCalendar(id){
       const data=calendarPhotoStates.get(id);
       if(!data)return;
@@ -1037,16 +1038,33 @@
       const width=viewport.clientWidth,designWidth=280;
       const padding=getComputedStyle(card);
       const height=size(id).height?Math.max(1,card.clientHeight-(parseFloat(padding.paddingTop)||0)-(parseFloat(padding.paddingBottom)||0)):Infinity;
-      const sx=width/designWidth;
-      content.style.width=designWidth+'px';
+      const fixed=Number.isFinite(height);
+      content.dataset.fixedHeight=String(fixed);
       content.style.height='auto';content.style.minHeight='0px';
-      const naturalHeight=content.offsetHeight;if(!naturalHeight)return;
-      const logicalHeight=Number.isFinite(height)?Math.max(naturalHeight,height/sx):naturalHeight;
-      const sy=Number.isFinite(height)?height/logicalHeight:sx;
+      function measure(factor){
+        content.style.width=(width/factor)+'px';
+        return content.offsetHeight;
+      }
+      let factor=width/designWidth,natural=measure(factor);
+      if(!natural||!Number.isFinite(factor)||factor<=0)return;
+      if(fixed&&natural*factor>height){
+        // Find a smaller uniform scale, widening the logical grid rather than squashing text or pictures.
+        let lo=0,hi=factor;
+        for(let i=0;i<7;i++){
+          const trial=(lo+hi)/2;
+          if(measure(trial)*trial<=height)lo=trial;else hi=trial;
+        }
+        factor=lo||Math.min(factor,height/natural);
+        natural=measure(factor);
+        // Protect against rounding at an extremely short size.
+        if(natural*factor>height){factor=Math.min(factor,height/natural);natural=measure(factor)}
+      }
+      const logicalHeight=fixed?height/factor:natural;
+      content.style.width=(width/factor)+'px';
       content.style.height=logicalHeight+'px';
       content.style.marginLeft='0px';
-      content.style.transform='scale('+sx+','+sy+')';
-      viewport.style.height=(Number.isFinite(height)?height:Math.ceil(logicalHeight*sy))+'px';
+      content.style.transform='scale('+factor+')';
+      viewport.style.height=(fixed?height:Math.ceil(logicalHeight*factor))+'px';
     }
 
     // Prefer a free spot in the direction of travel, then the closest available spot.
