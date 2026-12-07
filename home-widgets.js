@@ -99,11 +99,37 @@
     if (hasPopover) settings.setAttribute('popover', 'manual');
     let settingsPage = 'design';
     let settingsOpen = false;
-    let settingsAnchor;
+    const settingsVisible = () => settingsOpen && settings.style.visibility !== 'hidden';
+    let settingsFrame = 0;
+    let settingsObserver;
+    const scheduleSettingsPosition = () => {
+      if (!settingsOpen || settingsFrame) return;
+      settingsFrame = requestAnimationFrame(() => {
+        settingsFrame = 0;
+        placeSettings();
+      });
+    };
+    function stopFollowingSettings() {
+      window.removeEventListener('scroll', scheduleSettingsPosition, true);
+      window.removeEventListener('resize', scheduleSettingsPosition);
+      cancelAnimationFrame(settingsFrame);
+      settingsFrame = 0;
+      settingsObserver?.disconnect();
+      settingsObserver = null;
+    }
+    function followSettings() {
+      window.addEventListener('scroll', scheduleSettingsPosition, { capture: true, passive: true });
+      window.addEventListener('resize', scheduleSettingsPosition, { passive: true });
+      settingsObserver = new MutationObserver(() => {
+        if (!settings.isConnected) stopFollowingSettings();
+      });
+      settingsObserver.observe(document.body, { childList: true, subtree: true });
+    }
     function closeSettings() {
       if (!settingsOpen) return;
       settingsOpen = false;
-      settingsAnchor = null;
+      stopFollowingSettings();
+      settings.style.removeProperty('visibility');
       if (hasPopover) settings.hidePopover();
       settings.hidden = true;
       wrap.classList.remove('widget-settings-visible');
@@ -560,7 +586,7 @@
         }, 275);
       };
       frame.addEventListener('pointerdown', event => {
-        if (settingsOpen || event.button !== 0 || event.pointerType === 'touch') return;
+        if (settingsVisible() || event.button !== 0 || event.pointerType === 'touch') return;
         start(event);
       });
       frame.addEventListener('gesturestart', event => {
@@ -610,7 +636,7 @@
         clientX: touch.clientX, clientY: touch.clientY
       });
       frame.addEventListener('touchstart', event => {
-        if (settingsOpen || event.touches.length !== 1 || !card.contains(event.target) || widgetControl(event.target)) {
+        if (settingsVisible() || event.touches.length !== 1 || !card.contains(event.target) || widgetControl(event.target)) {
           touchStart = lastTouch = null;
           return;
         }
@@ -822,7 +848,8 @@
     function settingsPosition(anchor, panel, viewport, scrollRoom) {
       const gap = 10, edge = 10;
       const maxLeft = Math.max(edge, viewport.width - panel.width - edge);
-      const maxTop = Math.max(edge, viewport.height - panel.height - edge);
+      const bottomEdge = 22;
+      const maxTop = Math.max(edge, viewport.height - panel.height - bottomEdge);
       const alignedTop = cap(anchor.top, edge, maxTop);
       if (anchor.right + gap <= maxLeft) return { left: anchor.right + gap, top: alignedTop, scroll: 0 };
       if (anchor.left - gap - panel.width >= edge) {
@@ -831,12 +858,14 @@
       const left = cap(anchor.left + (anchor.width - panel.width) / 2, edge, maxLeft);
       const below = anchor.bottom + gap;
       const above = anchor.top - gap - panel.height;
-      if (below <= maxTop) return { left, top: cap(below, edge, maxTop), scroll: 0 };
+      if (below <= maxTop && (above < edge || below <= maxTop - 20)) {
+        return { left, top: cap(below, edge, maxTop), scroll: 0 };
+      }
       if (above >= edge) return { left, top: cap(above, edge, maxTop), scroll: 0 };
 
       const toBelow = below - maxTop;
       const toAbove = edge - above;
-      const canFitBoth = anchor.height + panel.height + gap + 2 * edge <= viewport.height;
+      const canFitBoth = anchor.height + panel.height + gap + edge + bottomEdge <= viewport.height;
       if (canFitBoth && scrollRoom) {
         const choices = [
           { scroll: toBelow, top: maxTop, fits: scrollRoom.down >= toBelow },
@@ -848,38 +877,36 @@
     }
 
     function placeSettings(makeRoom = false) {
-      if (!settingsAnchor) return;
-      const viewport = {
-        width: document.documentElement.clientWidth,
-        height: window.innerHeight
-      };
+      const widget = sections[selected];
+      if (!widget?.isConnected) return;
+      const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight };
+      const anchor = widget.getBoundingClientRect();
+      const offscreen = anchor.bottom <= 0 || anchor.top >= viewport.height ||
+        anchor.right <= 0 || anchor.left >= viewport.width;
+      settings.style.visibility = offscreen ? 'hidden' : '';
+      wrap.classList.toggle('widget-settings-visible', !offscreen);
+      if (offscreen) return;
       const page = document.scrollingElement;
       const scrollRoom = makeRoom && page ? {
         up: page.scrollTop,
         down: Math.max(0, page.scrollHeight - viewport.height - page.scrollTop)
       } : null;
-      const position = settingsPosition(settingsAnchor, settings.getBoundingClientRect(), viewport, scrollRoom);
-      if (position.scroll) {
-        const before = window.scrollY;
-        window.scrollBy({ top: position.scroll, behavior: 'instant' });
-        const shift = window.scrollY - before;
-        settingsAnchor = { ...settingsAnchor, top: settingsAnchor.top - shift, bottom: settingsAnchor.bottom - shift };
-      }
+      const position = settingsPosition(anchor, settings.getBoundingClientRect(), viewport, scrollRoom);
+      if (position.scroll) window.scrollBy({ top: position.scroll, behavior: 'instant' });
       settings.style.setProperty('--widget-settings-x', position.left + 'px');
       settings.style.setProperty('--widget-settings-y', position.top + 'px');
     }
 
     function showSettings(id) {
+      if (!settingsOpen || selected !== id) settingsPage = 'design';
       selected = id;
-      if (!settingsOpen) settingsPage = 'design';
-      const { top, right, bottom, left, width, height } = sections[id].getBoundingClientRect();
-      settingsAnchor = { top, right, bottom, left, width, height };
       renderSettings();
       if (!settingsOpen) {
         settings.hidden = false;
         if (hasPopover) settings.showPopover();
         settingsOpen = true;
         wrap.classList.add('widget-settings-visible');
+        followSettings();
       }
       placeSettings(true);
       settings.querySelector('.widget-settings-tabs [aria-pressed=true]')?.focus({ preventScroll: true });
@@ -888,7 +915,7 @@
     function bindQuickSettings(card, id) {
       if (!account) return;
       card.ondblclick = event => {
-        if (!widgetControl(event.target) && !settingsOpen) showSettings(id);
+        if (!widgetControl(event.target) && !settingsVisible()) showSettings(id);
       };
     }
 
