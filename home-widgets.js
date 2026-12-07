@@ -274,16 +274,42 @@
       }));
     }
     let preview = null;
+    const shifts = new WeakMap();
+    function setWidgetPosition(frame, x, y, origin) {
+      const left = x + 'px', top = y + 'px';
+      if (!origin && frame.style.getPropertyValue('--widget-x') === left &&
+          frame.style.getPropertyValue('--widget-y') === top) return;
+      const motion = !frame.classList.contains('widget-lifted') && frame.animate &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const before = motion && (origin || frame.getBoundingClientRect());
+      shifts.get(frame)?.cancel();
+      frame.style.setProperty('--widget-x', left);
+      frame.style.setProperty('--widget-y', top);
+      if (!before) return;
+      const after = frame.getBoundingClientRect();
+      const dx = before.left - after.left, dy = before.top - after.top;
+      if (Math.hypot(dx, dy) < 2) return;
+      shifts.set(frame, frame.animate([
+        { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0)' },
+        { transform: 'translate3d(0,0,0)' }
+      ], { duration: 240, easing: 'cubic-bezier(.2,.85,.25,1)' }));
+    }
+
     function arrange() {
       if (!deck.isConnected) return;
       const positions = preview?.positions || state.placements[layoutKey()];
+      const cards = frames();
+      const wasFree = deck.classList.contains('widget-free-layout');
+      const origins = positions && !wasFree
+        ? new Map(cards.map(frame => [frame, frame.getBoundingClientRect()]))
+        : null;
       deck.classList.toggle('widget-free-layout', Boolean(positions));
       if (!positions) {
+        if (wasFree) for (const frame of cards) shifts.get(frame)?.cancel();
         deck.style.removeProperty('--widget-deck-height');
         return;
       }
       const width = deck.clientWidth;
-      const cards = frames();
       if (preview) {
         const first = cards.findIndex(card => card.dataset.widgetId === preview.id);
         if (first > 0) cards.unshift(...cards.splice(first, 1));
@@ -316,8 +342,7 @@
         }
         placed.push({ x, y, w, h });
         result[id] = { x: x / Math.max(1, width), y };
-        frame.style.setProperty('--widget-x', x + 'px');
-        frame.style.setProperty('--widget-y', y + 'px');
+        setWidgetPosition(frame, x, y, origins?.get(frame));
         bottom = Math.max(bottom, y + h);
       }
       deck.style.setProperty('--widget-deck-height', Math.ceil(Math.max(bottom, preview?.minHeight || 0)) + 'px');
@@ -351,6 +376,7 @@
         const active = gesture;
         gesture = null;
         clearTimeout(active.timer);
+        cancelAnimationFrame(active.paint);
         frame.classList.remove('widget-pressing');
         if (!active.ghost) return;
         const positions = drop && active.moved ? placeAt(active, event) : null;
@@ -368,14 +394,16 @@
         }
         const destination = frame.getBoundingClientRect();
         ghost.querySelector('.archive-home-widget')?.animate?.(
-          [{ transform: 'scale(1.045)' }, { transform: 'scale(1)' }],
-          { duration: 240, easing: 'ease-out', fill: 'forwards' }
+          [
+            { transform: 'scale(1.025) rotate(-1deg)' },
+            { transform: 'scale(1) rotate(0deg)' }
+          ], { duration: 270, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' }
         );
         landing.motion = ghost.animate([
           { transform: ghost.style.transform || 'translate3d(0,0,0)' },
           { transform: 'translate3d(' + (destination.left - active.left) + 'px,' +
             (destination.top - active.top) + 'px,0)' }
-        ], { duration: 240, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' });
+        ], { duration: 270, easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' });
         landing.motion.onfinish = clearLanding;
       };
       const start = event => {
@@ -394,6 +422,12 @@
             try { frame.setPointerCapture(active.pointerId); }
             catch { finish(event, false); return; }
           }
+          shifts.get(frame)?.cancel();
+          const origin = frame.getBoundingClientRect();
+          active.left = origin.left;
+          active.top = origin.top;
+          active.grabX = active.x - origin.left;
+          active.grabY = active.y - origin.top;
           active.positions = snapshot();
           active.minHeight = deck.getBoundingClientRect().height;
           const selection = window.getSelection?.();
@@ -405,15 +439,18 @@
           ghost.inert = true;
           ghost.classList.add('widget-flying');
           Object.assign(ghost.style, {
-            left: box.left + 'px', top: box.top + 'px', width: box.width + 'px'
+            left: origin.left + 'px', top: origin.top + 'px', width: origin.width + 'px'
           });
           wrap.append(ghost);
           active.ghost = ghost;
           frame.classList.remove('widget-pressing');
           frame.classList.add('widget-lifted');
           ghost.querySelector('.archive-home-widget')?.animate?.(
-            [{ transform: 'scale(.978)' }, { transform: 'scale(1.045)' }],
-            { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160, fill: 'forwards' }
+            [
+              { transform: 'scale(.978) rotate(0deg)' },
+              { transform: 'scale(1.025) rotate(-1deg)' }
+            ], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170,
+              easing: 'cubic-bezier(.2,.85,.25,1)', fill: 'forwards' }
           );
         }, 420);
       };
@@ -438,9 +475,21 @@
           return;
         }
         if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
-        gesture.moved = true;
-        gesture.ghost.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
-        placeAt(gesture, event);
+        const active = gesture;
+        active.moved = true;
+        active.point = { clientX: event.clientX, clientY: event.clientY };
+        if (active.paint) return;
+        active.paint = requestAnimationFrame(() => {
+          active.paint = 0;
+          if (gesture !== active) return;
+          const point = active.point;
+          const x = point.clientX - active.x, y = point.clientY - active.y;
+          active.ghost.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+          if (!active.lastLayout || Math.hypot(x - active.lastLayout.x, y - active.lastLayout.y) >= 12) {
+            active.lastLayout = { x, y };
+            placeAt(active, point);
+          }
+        });
       };
       frame.addEventListener('pointermove', movePress);
       const touchEvent = (event, touch) => ({
@@ -478,6 +527,7 @@
         clearLanding();
         if (!gesture) return;
         clearTimeout(gesture.timer);
+        cancelAnimationFrame(gesture.paint);
         if (gesture.ghost) preview = null;
         gesture.ghost?.remove();
         gesture = null;

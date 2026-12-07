@@ -84,7 +84,7 @@ body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-al
 }
 .widget-frame.widget-flying{
  position:fixed!important;inset:auto;z-index:2147483000;pointer-events:none;
- filter:drop-shadow(0 8px 12px #25182a40);margin:0
+ filter:drop-shadow(0 8px 12px #25182a40);margin:0;will-change:transform
 }
 .widget-lifted{opacity:0}
 .archive-home-widget[data-tone=custom]{background:color-mix(in srgb,var(--ui-surface,#fff) 77%,var(--widget-tint))}
@@ -107,9 +107,6 @@ body #app .widget-settings-fields input[type=color]{height:28px;padding:2px}
  user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none!important
 }
 .widget-frame.can-edit .archive-home-widget h3{touch-action:none;cursor:grab}
-@media(prefers-reduced-motion:no-preference){
- .widget-free-layout>.widget-frame:not(.widget-lifted){transition:left 140ms ease-out,top 140ms ease-out}
-}
 
 @media(prefers-reduced-motion:no-preference){
  .widget-frame.can-edit .archive-home-widget{transition:transform 180ms cubic-bezier(.2,.8,.25,1)}
