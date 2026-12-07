@@ -600,3 +600,12 @@ body #app .petite-hero-v35 .banner-slide-nav button{
  min-width:28px;min-height:28px;padding:0;margin:0;background:transparent!important;
  color:inherit!important;border:0!important;font-size:17px;
 }
+
+body #app :is(#landing,#detail) > .petite-hero-v35 > img.banner-media{
+ position:absolute!important;inset:0!important;z-index:0;display:block!important;
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ margin:0!important;padding:0!important;border:0!important;pointer-events:none;
+ object-fit:cover!important;object-position:var(--banner-media-position,center)!important;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-fit=contain] > img.banner-media{object-fit:contain!important}
+body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-tint=on] > img.banner-media{filter:brightness(.74)}
