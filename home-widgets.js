@@ -90,45 +90,27 @@
     const deck = el('div', '', 'widget-deck');
     const toolbar = el('div', '', 'widget-toolbar');
     const tools = el('div', '', 'widget-tools');
-    const settings = el('dialog', '', 'widget-settings');
+    const settings = el('div', '', 'widget-settings');
     const settingsId = 'petite-widget-settings-heading';
+    settings.setAttribute('role', 'dialog');
     settings.setAttribute('aria-labelledby', settingsId);
+    settings.hidden = true;
+    const hasPopover = typeof settings.showPopover === 'function';
+    if (hasPopover) settings.setAttribute('popover', 'manual');
     let settingsPage = 'design';
-    let unlockPage;
-    function lockPage() {
-      const { scrollX: x, scrollY: y } = window;
-      const root = document.documentElement;
-      const body = document.body;
-      const preventScroll = event => {
-        if (event.type === 'touchmove' && event.target.closest?.('input[type=range]')) return;
-        event.preventDefault();
-      };
-      root.classList.add('widget-settings-scroll-lock');
-      body.style.setProperty('--widget-settings-scroll-top', -y + 'px');
-      body.style.setProperty('--widget-settings-scroll-left', -x + 'px');
-      document.addEventListener('wheel', preventScroll, { passive: false, capture: true });
-      document.addEventListener('touchmove', preventScroll, { passive: false, capture: true });
-      const watch = new MutationObserver(() => {
-        if (!settings.isConnected) unlockPage?.();
-      });
-      watch.observe(body, { childList: true, subtree: true });
-      unlockPage = () => {
-        watch.disconnect();
-        document.removeEventListener('wheel', preventScroll, true);
-        document.removeEventListener('touchmove', preventScroll, true);
-        root.classList.remove('widget-settings-scroll-lock');
-        body.style.removeProperty('--widget-settings-scroll-top');
-        body.style.removeProperty('--widget-settings-scroll-left');
-        window.scrollTo({ left: x, top: y, behavior: 'instant' });
-        unlockPage = null;
-      };
+    let settingsOpen = false;
+    function closeSettings() {
+      if (!settingsOpen) return;
+      settingsOpen = false;
+      if (hasPopover) settings.hidePopover();
+      settings.hidden = true;
+      wrap.classList.remove('widget-settings-visible');
+      selected = '';
     }
-    settings.addEventListener('close', () => { selected = ''; unlockPage?.(); });
-    settings.addEventListener('click', event => {
-      if (event.target !== settings) return;
-      const bounds = settings.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right ||
-          event.clientY < bounds.top || event.clientY > bounds.bottom) settings.close();
+    settings.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      closeSettings();
     });
     tools.hidden = true;
     let editing = false;
@@ -576,7 +558,7 @@
         }, 275);
       };
       frame.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || event.pointerType === 'touch') return;
+        if (settingsOpen || event.button !== 0 || event.pointerType === 'touch') return;
         start(event);
       });
       frame.addEventListener('gesturestart', event => {
@@ -626,7 +608,7 @@
         clientX: touch.clientX, clientY: touch.clientY
       });
       frame.addEventListener('touchstart', event => {
-        if (event.touches.length !== 1 || !card.contains(event.target) || widgetControl(event.target)) {
+        if (settingsOpen || event.touches.length !== 1 || !card.contains(event.target) || widgetControl(event.target)) {
           touchStart = lastTouch = null;
           return;
         }
@@ -715,7 +697,7 @@
       const heading = el('header', '', 'widget-settings-header');
       const title = el('h3', titles[id]);
       title.id = settingsId;
-      const close = button('×', () => settings.close());
+      const close = button('×', closeSettings);
       close.setAttribute('aria-label', t('닫기', '閉じる'));
       heading.append(title, close);
       const fields = el('div', '', 'widget-settings-fields');
@@ -824,7 +806,6 @@
         const visiblePage = pages.find(([page]) => page === key)?.[2];
         if (key === 'colors' || key === 'dates') visiblePage.prepend(previewCard);
         else if (previewCard.parentElement !== appearanceGroup) appearanceGroup.prepend(previewCard);
-        if (settings.open) positionSettings(id);
       };
       for (const [key, name] of pages) {
         const tab = button(name, () => showPage(key));
@@ -835,33 +816,23 @@
       showPage(settingsPage);
     }
 
-    function positionSettings(id) {
-      const target = sections[id].getBoundingClientRect();
-      const box = settings.getBoundingClientRect();
-      const width = document.documentElement.clientWidth;
-      const height = document.documentElement.clientHeight;
-      const beside = target.right + box.width + 24 <= width ? target.right + 10 : target.left - box.width - 10;
-      settings.style.setProperty('--settings-left', cap(beside, 12, Math.max(12, width - box.width - 12)) + 'px');
-      settings.style.setProperty('--settings-top', cap(target.top, 12, Math.max(12, height - box.height - 12)) + 'px');
-    }
-
     function showSettings(id) {
       selected = id;
-      if (!settings.open) settingsPage = 'design';
+      if (!settingsOpen) settingsPage = 'design';
       renderSettings();
-      if (!settings.open) {
-        lockPage();
-        try { settings.showModal(); }
-        catch (error) { unlockPage?.(); throw error; }
+      if (!settingsOpen) {
+        settings.hidden = false;
+        if (hasPopover) settings.showPopover();
+        settingsOpen = true;
+        wrap.classList.add('widget-settings-visible');
       }
-      positionSettings(id);
       settings.querySelector('.widget-settings-tabs [aria-pressed=true]')?.focus({ preventScroll: true });
     }
 
     function bindQuickSettings(card, id) {
       if (!account) return;
       card.ondblclick = event => {
-        if (!widgetControl(event.target) && !settings.open) showSettings(id);
+        if (!widgetControl(event.target) && !settingsOpen) showSettings(id);
       };
     }
 
