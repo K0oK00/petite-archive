@@ -267,18 +267,15 @@
     const deck = el('div', '', 'widget-deck');
     const dockFrames=new Set();
     function dockSideAt(point){
-      const banner=dockHost?.querySelector(':scope > .petite-widget-v39[data-widget-id="banner"]:not([hidden])');
-      if(!banner?.getClientRects().length)return null;
-      const r=banner.getBoundingClientRect(),area=dockHost.getBoundingClientRect();
-      if(point.clientY<r.top-12||point.clientY>r.bottom+12||point.clientX<area.left||point.clientX>area.right)return null;
-      if(point.clientX<=r.left+r.width*.35)return 'left';
-      if(point.clientX>=r.right-r.width*.35)return 'right';
-      return null;
+      return window.petiteBannerSideAt?.(dockHost,point)||null;
     }
-    function syncDockWidth(){if(!dockHost)return;const width=state.visible.filter(id=>state.docks[id]).reduce((sum,id)=>sum+size(id).width,0);dockHost.style.setProperty('--petite-banner-room',Math.max(15,100-width)+'%')}
+    function syncDockWidth(){
+      if(!dockHost)return;
+      window.layoutPetiteBannerDock?.(dockHost);
+    }
     function setDock(id,side){
       if(side==='left'||side==='right'){
-        if(!state.docks[id])state.sizes[id]={...size(id),width:40};
+        if(!state.docks[id])state.sizes[id]={...size(id),width:Math.min(size(id).width,30)};
         state.docks[id]=side;
       }else delete state.docks[id];
       save();draw();
@@ -1057,7 +1054,7 @@
         landing = null;
       };
       const placeAt = (active, event) => {
-        if(dockSideAt(event)||state.docks[id]){preview=null;arrange();return null}
+        const side=dockSideAt(event);if(dockHost){if(side)dockHost.dataset.bannerDrop=side;else delete dockHost.dataset.bannerDrop}if(side||state.docks[id]){preview=null;arrange();return null}
         const area = deck.getBoundingClientRect();
         const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
         const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(active.minHeight + 180));
@@ -1076,6 +1073,7 @@
         frame.classList.remove('widget-pressing');
         if (!active.ghost) return;
         const side=drop&&active.moved?dockSideAt(event):null;
+        if(dockHost)delete dockHost.dataset.bannerDrop;
         if(drop&&active.moved&&(side||state.docks[id])){
           preview=null;active.portal.remove();frame.classList.remove('widget-lifted');
           const area=deck.getBoundingClientRect();
@@ -1653,7 +1651,7 @@
         card.dataset.widgetId = id;
         const frame = el('div', '', account ? 'widget-frame can-edit' : 'widget-frame');
         const docked=!!(dockHost&&state.docks[id]);
-        if(docked){frame.classList.add('widget-banner-docked');frame.style.setProperty('--dock-side',state.docks[id]==='left'?'-1':'1')}
+        if(docked){frame.classList.add('widget-banner-docked');frame.dataset.bannerSide=state.docks[id];frame.style.setProperty('--dock-side',state.docks[id]==='left'?'-1':'1')}
         bindQuickSettings(card, id);
         if (account) {
           const controls = el('div', '', 'widget-card-controls');
@@ -1769,7 +1767,7 @@
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
       for(const frame of dockFrames)frame.remove();dockFrames.clear();
-      dockHost?.style.removeProperty('--petite-banner-room');
+      if(dockHost){delete dockHost.dataset.bannerDrop;window.layoutPetiteBannerDock?.(dockHost)}
     };
   };
 })();
