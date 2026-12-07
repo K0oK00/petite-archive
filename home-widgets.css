@@ -190,5 +190,6 @@ body #app .widget-settings .widget-layout-settings>button{justify-self:start;mar
 }
 
 /* A settings double tap should never also trigger the browser's double-tap zoom. */
-body #app :is(.widget-deck,.widget-frame.can-edit .archive-home-widget,dialog.widget-settings){touch-action:manipulation}
+body #app :is(.widget-deck,dialog.widget-settings,.archive-home-widget button){touch-action:manipulation}
+body #app .widget-frame.can-edit .archive-home-widget{touch-action:none}
 body #app dialog.widget-settings :is(select,textarea,input){font-size:16px!important}

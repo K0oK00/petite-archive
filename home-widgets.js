@@ -475,7 +475,6 @@
     }
 
     const widgetControl = target => target.closest('button, a, input, select, textarea');
-    const protectedTouch = target => !widgetControl(target) && target.closest('h3, p, span, time, strong');
 
     function bindLongPress(frame, card, id) {
       let gesture, touchStart, lastTouch, landing;
@@ -577,9 +576,12 @@
         }, 275);
       };
       frame.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || (event.pointerType === 'touch' && protectedTouch(event.target))) return;
+        if (event.button !== 0 || event.pointerType === 'touch') return;
         start(event);
       });
+      frame.addEventListener('gesturestart', event => {
+        if (card.contains(event.target) && !widgetControl(event.target)) event.preventDefault();
+      }, { passive: false });
       frame.addEventListener('contextmenu', event => {
         if (card.contains(event.target)) event.preventDefault();
       });
@@ -630,7 +632,7 @@
         }
         const point = touchEvent(event, event.changedTouches[0]);
         touchStart = { ...point, time: event.timeStamp };
-        if (!protectedTouch(event.target)) return;
+        // Cancel the native tap at its start. Cancelling touchend is too late for zoom.
         event.preventDefault();
         start(point);
       }, { passive: false });
