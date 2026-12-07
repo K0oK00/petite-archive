@@ -806,6 +806,101 @@ function petitePairCard(p){
  if(urls.length){for(const url of urls){const im=document.createElement('img');archiveImageSrc(im,url);im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.addEventListener('error',()=>im.remove(),{once:true});visual.append(im)}}else{const m=node('span','✧');m.className='petite-card-monogram';visual.append(m)}
  const info=node('div','');info.className='petite-card-info';const title=node('strong',p.title);info.append(title);if(t.description)info.append(node('span',t.description));if(t.tags)info.append(node('small',t.tags));if(t.favorite){const star=node('span','♡');star.className='petite-card-favorite';visual.append(star)}b.append(visual,info);if(p.owner_id===user?.id)enablePairCardMenu(b,p);b.onclick=run(()=>{filter='all';return open(p)});return b;
 }
+function renderArchiveHomeWidgets(rows){
+ const ja=$('lang').value==='ja';
+ const language=ja?'ja-JP':'ko-KR';
+ const wrap=node('div','');wrap.className='archive-home-widgets';
+ const calendar=node('section','');calendar.className='archive-home-widget';
+ const recent=node('section','');recent.className='archive-home-widget';
+ wrap.append(calendar,recent);
+
+ const now=new Date();
+ let month=new Date(now.getFullYear(),now.getMonth(),1);
+ const anniversaries=new Map();
+ for(const item of rows){
+  const decor=item.theme?.petiteDecor;
+  const date=decor?.dday;
+  const match=typeof date==='string'&&date.match(/^\d{4}-(\d{2})-(\d{2})$/);
+  if(!match)continue;
+  const key=Number(match[1])+'/'+Number(match[2]);
+  const items=anniversaries.get(key)||[];
+  items.push({item,date,label:decor.ddayName||item.title});
+  anniversaries.set(key,items);
+ }
+
+ function openItem(item){
+  filter='all';
+  return open(item);
+ }
+ function calendarButton(label,text,action){
+  const button=node('button',text);
+  button.type='button';
+  button.setAttribute('aria-label',label);
+  button.onclick=action;
+  return button;
+ }
+ function drawCalendar(focus){
+  calendar.replaceChildren();
+  const head=node('div','');head.className='archive-widget-heading';
+  const title=node('h3',ja?'カレンダー':'달력');
+  const monthLabel=node('span',new Intl.DateTimeFormat(language,{year:'numeric',month:'long'}).format(month));
+  monthLabel.setAttribute('aria-live','polite');
+  const controls=node('div','');controls.className='archive-month-controls';
+  const move=(delta)=>{month=new Date(month.getFullYear(),month.getMonth()+delta,1);drawCalendar(delta)};
+  const previous=calendarButton(ja?'前の月':'이전 달','‹',()=>move(-1));
+  const next=calendarButton(ja?'次の月':'다음 달','›',()=>move(1));
+  controls.append(previous,monthLabel,next);head.append(title,controls);
+  const grid=node('div','');grid.className='archive-calendar-grid';
+  const detail=node('div','');detail.className='archive-calendar-events';
+  detail.setAttribute('aria-live','polite');
+  for(const day of (ja?['日','月','火','水','木','金','土']:['일','월','화','수','목','금','토'])){
+   const label=node('span',day);label.className='archive-weekday';grid.append(label);
+  }
+  for(let i=0;i<month.getDay();i++)grid.append(node('span',''));
+  const year=month.getFullYear(),monthIndex=month.getMonth(),lastDay=new Date(year,monthIndex+1,0).getDate();
+  const monthEvents=[];
+  for(let day=1;day<=lastDay;day++){
+   const date=new Date(year,monthIndex,day);
+   const dateKey=String(year).padStart(4,'0')+'-'+String(monthIndex+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+   const events=(anniversaries.get((monthIndex+1)+'/'+day)||[]).filter(event=>event.date<=dateKey);
+   monthEvents.push(...events.map(event=>({...event,day})));
+   const dayText=new Intl.DateTimeFormat(language,{month:'long',day:'numeric'}).format(date);
+   const cell=events.length?calendarButton(dayText+' · '+events.map(event=>event.label).join(', '),String(day),()=>{
+    for(const button of grid.querySelectorAll('[aria-pressed]'))button.setAttribute('aria-pressed',String(button===cell));
+    showEvents(events.map(event=>({...event,day})));
+   }):node('span',String(day));
+   cell.className='archive-calendar-day';
+   if(events.length){cell.classList.add('has-anniversary');cell.setAttribute('aria-pressed','false')}
+   if(date.toDateString()===now.toDateString()){cell.classList.add('is-today');cell.setAttribute('aria-current','date')}
+   grid.append(cell);
+  }
+  function showEvents(events){
+   detail.replaceChildren();
+   for(const event of events){
+    const link=calendarButton(event.label+' · '+event.item.title,event.label,run(()=>openItem(event.item)));
+    detail.append(node('span',String(event.day).padStart(2,'0')),link);
+   }
+   if(!events.length)detail.append(node('p',ja?'今月の記念日はありません。':'이번 달 기념일이 없어.'));
+  }
+  showEvents(monthEvents);
+  calendar.append(head,grid,detail);
+  if(focus)(focus<0?previous:next).focus();
+ }
+ drawCalendar();
+
+ recent.append(node('h3',ja?'最近追加したペア':'최근 추가한 페어'));
+ const latest=rows.filter(item=>item.created_at&&!Number.isNaN(Date.parse(item.created_at)))
+  .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,3);
+ const shortDate=new Intl.DateTimeFormat(language,{month:'numeric',day:'numeric'});
+ for(const item of latest){
+  const link=calendarButton(item.title,item.title,run(()=>openItem(item)));
+  const date=node('time',shortDate.format(new Date(item.created_at)));
+  date.dateTime=item.created_at;
+  link.append(date);recent.append(link);
+ }
+ if(!latest.length)recent.append(node('p',ja?'まだペアがありません。':'아직 등록된 페어가 없어.'));
+ return wrap;
+}
 function renderHomeShelf(rows,categories=[]){
  const root=$('homePairShelf');if(!root)return;root.replaceChildren();
  if(homeTarget==='room'&&room==='shared'){
@@ -816,7 +911,7 @@ function renderHomeShelf(rows,categories=[]){
   }
   if(categories.length)root.append(categoryGrid);
  }
- const h=node('div','');h.className='petite-shelf-heading';h.append(node('strong',homeTarget==='room'?(room==='private'?'혼놀 자관':'공유 페어'):'페어 모음'));const more=node('button','전체 보기 ›');more.type='button';more.onclick=run(()=>jump('all'));h.append(more);root.append(h);const grid=node('div','');grid.className='petite-shelf-grid';for(const p of rows.slice(0,6))grid.append(petitePairCard(p));if(!rows.length)grid.append(node('p','아직 등록된 페어가 없어요.'));root.append(grid)
+ const h=node('div','');h.className='petite-shelf-heading';h.append(node('strong',homeTarget==='room'?(room==='private'?'혼놀 자관':'공유 페어'):'페어 모음'));const more=node('button','전체 보기 ›');more.type='button';more.onclick=run(()=>jump('all'));h.append(more);root.append(h);const grid=node('div','');grid.className='petite-shelf-grid';for(const p of rows.slice(0,6))grid.append(petitePairCard(p));if(!rows.length)grid.append(node('p','아직 등록된 페어가 없어요.'));root.append(grid,renderArchiveHomeWidgets(rows))
 }
 const petiteDecorDefaults={pattern:'dot',frame:'soft',title:'',subtitle:'',banner:''};
 function petiteDecorApply(raw,scope){
@@ -2086,23 +2181,124 @@ html.archive-ipad body #app:not(.sidebar-mini)>.petite-sitebar #petitePairNav .s
 }
 html.archive-ipad body #app:not(.sidebar-mini)>.petite-sitebar .petite-settings-icon{flex:0 0 19px;text-align:center}
 </style>
-<style id="archive-private-notebook-icon">
-/* Draw the notebook cover and two short writing lines in the menu's ink color. */
-body #app>.petite-sitebar #privateRoom[data-side-icon]::before{
+<style id="archive-home-widgets">
+.archive-home-widgets{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
+ align-items:start;
+ gap:12px;
+ margin-top:18px;
+}
+.archive-home-widget{
+ min-width:0;
+ padding:12px 14px;
+ border:1px solid var(--petite-border);
+ border-radius:10px;
+ background:var(--ui-surface,#fff);
+ color:var(--ui-ink);
+}
+.archive-home-widget h3{margin:0;font:600 13px/1.4 var(--ui-font)}
+.archive-home-widget p{margin:4px 0;color:var(--ui-muted);font-size:12px}
+.archive-widget-heading,.archive-month-controls{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:5px;
+}
+.archive-widget-heading{flex-wrap:wrap;margin-bottom:6px}
+.archive-month-controls span{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+body #app .archive-home-widget button{
+ min-height:30px;
+ padding:3px 6px;
+ margin:0;
+ border:1px solid transparent!important;
+ border-radius:6px;
+ background:transparent!important;
+ color:inherit!important;
+ font:500 12px/1.25 var(--ui-font);
+}
+body #app .archive-home-widget button:is(:hover,:active,:focus-visible,[aria-pressed="true"]){
+ background:var(--ui-soft)!important;
+ border-color:var(--petite-border)!important;
+}
+.archive-month-controls button{min-width:30px}
+.archive-calendar-grid{
+ display:grid;
+ grid-template-columns:repeat(7,minmax(0,1fr));
+ text-align:center;
+ gap:2px;
+}
+.archive-weekday{font-size:10px;color:var(--ui-muted);padding:4px 0}
+.archive-calendar-day{box-sizing:border-box;display:grid;place-items:center;min-height:30px;font-size:12px}
+body #app .archive-calendar-day.is-today{
+ border-radius:6px;
+ background:var(--ui-soft)!important;
+ color:var(--ui-accent)!important;
+ font-weight:700;
+}
+body #app .archive-calendar-day.has-anniversary{
+ text-decoration:underline;
+ text-decoration-color:var(--ui-accent);
+ text-underline-offset:3px;
+}
+.archive-calendar-events{
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr);
+ align-items:center;
+ column-gap:5px;
+ margin-top:6px;
+ padding-top:5px;
+ border-top:1px solid var(--petite-border);
+}
+.archive-calendar-events>span{font-size:11px;color:var(--ui-muted)}
+.archive-calendar-events>p{grid-column:1/-1}
+body #app .archive-calendar-events button{text-align:left;overflow-wrap:anywhere}
+body #app .archive-home-widget:last-child>button{
+ display:flex;
+ justify-content:space-between;
+ gap:8px;
+ align-items:center;
+ width:100%;
+ text-align:left;
+ overflow-wrap:anywhere;
+}
+.archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
+</style>
+<style id="archive-navigation-icons">
+body #app>.petite-sitebar :is(button,.petite-settings-icon)[style*="--archive-menu-icon"]::before{
  content:''!important;
  display:block!important;
- flex:none!important;
+ flex:0 0 19px!important;
  width:19px!important;
  min-width:19px!important;
  height:18px!important;
- background:
-  linear-gradient(currentColor,currentColor) 4px 2px/11px 1px,
-  linear-gradient(currentColor,currentColor) 4px 15px/11px 1px,
-  linear-gradient(currentColor,currentColor) 3px 3px/1px 12px,
-  linear-gradient(currentColor,currentColor) 15px 3px/1px 12px,
-  linear-gradient(currentColor,currentColor) 6px 3px/1px 12px,
-  linear-gradient(currentColor,currentColor) 9px 6px/4px 1px,
-  linear-gradient(currentColor,currentColor) 9px 9px/3px 1px;
- background-repeat:no-repeat;
+ background:currentColor!important;
+ -webkit-mask:var(--archive-menu-icon) center/17px 17px no-repeat;
+ mask:var(--archive-menu-icon) center/17px 17px no-repeat;
 }
+body #app>.petite-sitebar .petite-settings-icon[style*="--archive-menu-icon"]{font-size:0!important}
 </style>
+<script>
+(()=>{
+ const icons={
+  '#privateRoom':'M6 4h11a2 2 0 0 1 2 2v14H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3m-3 13a3 3 0 0 1 3-3h12m-9-5h5',
+  '#sharedRoom':'M12 20.3 4.5 13a4.5 4.5 0 0 1 6.4-6.3L12 8l1.1-1.3a4.5 4.5 0 0 1 6.4 6.3z',
+  '#nav [data-view="solo"]':'M5 20c1-7 5-12 13-15 .2 8-3 13-9 13H6m4-4 5-4',
+  '#nav [data-view="shared"]':'M10 8 8 6a4 4 0 0 0-6 6l4 4a4 4 0 0 0 6-1m2 1 2 2a4 4 0 0 0 6-6l-4-4a4 4 0 0 0-6 1m-3 6 6-6',
+  '#nav [data-view="all"],#home':'M4 7h16v13H4zm2-3h12M8 11h8m-8 4h6',
+  '#nav [data-view="favorite"]':'M7 4h10v16l-5-3.6L7 20z',
+  '#logout':'M11 5H5v14h6m-1-7h10m-3-3 3 3-3 3',
+  '.petite-settings-icon,#petiteDecorToggle':'M4 7h16M8 5v4m-4 3h16m-5-2v4M4 17h16m-10-2v4'
+ };
+ function setIcons(){
+  for(const [selector,path] of Object.entries(icons)){
+   const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="'+path+'"/></svg>';
+   for(const element of document.querySelectorAll('.petite-sitebar :is('+selector+')')){
+    element.style.setProperty('--archive-menu-icon','url("data:image/svg+xml,'+encodeURIComponent(vector)+'")');
+   }
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setIcons);
+ else setIcons();
+})();
+</script>
