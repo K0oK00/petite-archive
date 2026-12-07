@@ -178,12 +178,12 @@
       const allowedHeight = vertical < 0 ? top + height - 8 : window.innerHeight - top - 8;
       if (horizontal) {
         const limit = Math.min(maxWidth, Math.max(width, allowedWidth));
-        const value = cap(width + dx * horizontal, Math.min(220, limit), limit);
+        const value = cap(width + dx * horizontal, Math.min(168, limit), limit);
         settings.style.setProperty('--widget-settings-width', value + 'px');
       }
       if (vertical) {
         const limit = Math.min(maxHeight, Math.max(height, allowedHeight));
-        const value = cap(height + dy * vertical, Math.min(150, limit), limit);
+        const value = cap(height + dy * vertical, Math.min(104, limit), limit);
         settings.style.setProperty('--widget-settings-height', value + 'px');
       }
       const box = settings.getBoundingClientRect();
@@ -512,6 +512,8 @@
     }
 
     const cap = (value, min, max) => Math.max(min, Math.min(max, value));
+    const minimumWidth = 15;
+    const minimumHeight = 44;
     const size = id => ({ width: 50, height: 0, ...state.sizes[id] });
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
@@ -533,8 +535,8 @@
 
     function styleCard(id, card) {
       const current = size(id);
-      card.parentElement.style.setProperty('--widget-width', cap(current.width, 25, 100) + '%');
-      card.style.setProperty('--widget-height', current.height ? cap(current.height, 64, 680) + 'px' : 'auto');
+      card.parentElement.style.setProperty('--widget-width', cap(current.width, minimumWidth, 100) + '%');
+      card.style.setProperty('--widget-height', current.height ? cap(current.height, minimumHeight, 680) + 'px' : 'auto');
       const tone = state.tones[id] || 'default';
       card.dataset.tone = hex(tone) ? 'custom' : tone;
       card.style.setProperty('--widget-tint', hex(tone) ? tone : '');
@@ -746,7 +748,7 @@
 
     // Prefer a free spot in the direction of travel, then the closest available spot.
     function findFreeSpot(x, y, w, h, maxX, boxes, direction) {
-      const gap = 8;
+      const gap = 2;
       const clear = (left, top) => boxes.every(box =>
         left >= box.x + box.w + gap || left + w + gap <= box.x ||
         top >= box.y + box.h + gap || top + h + gap <= box.y);
@@ -1258,7 +1260,7 @@
           applyAppearance(id, card);
           save();
         }),
-        sizeInput(t('너비 (%)', '幅 (%)'), 'width', 25, 100, 1),
+        sizeInput(t('너비 (%)', '幅 (%)'), 'width', minimumWidth, 100, 1),
         sizeInput(t('높이 (0은 자동)', '高さ (0は自動)'), 'height', 0, 680, 1),
         button(t('크기 초기화', 'サイズを戻す'), () => {
           delete state.sizes[id]; styleCard(id, card); save(); renderSettings();
@@ -1457,7 +1459,9 @@
             pointer(edgeHandle, event => {
               const bounds = card.getBoundingClientRect();
               return { x: event.clientX, y: event.clientY, width: frame.getBoundingClientRect().width,
-                height: bounds.height, original: state.sizes[id], changed: false };
+                height: bounds.height, original: state.sizes[id], changed: false,
+                positions: state.placements[layoutKey()] ? snapshot() : null,
+                deckHeight: deck.clientHeight };
             }, (gesture, event) => {
               const dx = event.clientX - gesture.x;
               const dy = event.clientY - gesture.y;
@@ -1465,19 +1469,35 @@
               gesture.changed = true;
               card.classList.add('is-resizing');
               state.sizes[id] = {
-                width: horizontal ? cap(Math.round((gesture.width + dx * horizontal) * 100 / Math.max(1, deck.clientWidth)), 25, 100) : size(id).width,
-                height: vertical ? cap(Math.round(gesture.height + dy * vertical), 64, 680) : size(id).height
+                width: horizontal ? cap(Math.round((gesture.width + dx * horizontal) * 100 / Math.max(1, deck.clientWidth)), minimumWidth, 100) : size(id).width,
+                height: vertical ? cap(Math.round(gesture.height + dy * vertical), minimumHeight, 680) : size(id).height
               };
               styleCard(id, card);
+              if (gesture.positions) {
+                const origin = gesture.positions[id];
+                const width = Math.max(1, deck.clientWidth);
+                preview = {
+                  id, minHeight: gesture.deckHeight, positions: { ...gesture.positions, [id]: {
+                    x: origin.x + (horizontal < 0 ? (gesture.width - frame.offsetWidth) / width : 0),
+                    y: origin.y + (vertical < 0 ? gesture.height - card.offsetHeight : 0)
+                  } }
+                };
+                arrange();
+              }
             }, (gesture, _event, commit) => {
               card.classList.remove('is-resizing');
               if (!gesture.changed) return;
-              if (commit) save();
-              else {
+              const nextPositions = gesture.positions && commit ? arrange() : null;
+              if (gesture.positions) preview = null;
+              if (commit) {
+                if (nextPositions) state.placements[layoutKey()] = { ...state.placements[layoutKey()], ...nextPositions };
+                save();
+              } else {
                 if (gesture.original) state.sizes[id] = gesture.original;
                 else delete state.sizes[id];
                 styleCard(id, card);
               }
+              arrange();
             });
           }
         }

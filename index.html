@@ -1012,7 +1012,7 @@ function petiteWidgetsRender(host,banner,d,scope){
  const photos=Array.isArray(d.photoWidgets)?d.photoWidgets:[];
  photos.slice(0,12).forEach((photo,i)=>{if(!validArchiveImage(photo.url||''))return;const box=node('div','');box.className='petite-photo-widget';box.dataset.widgetId=photo.id||'photo'+i;archiveImageBg(box,photo.url);box.style.setProperty('--photo-height',Math.max(80,Math.min(600,Number(photo.height)||180))+'px');box.style.backgroundSize=photo.fit==='contain'?'contain':'cover';if(photo.credit){const credit=node('span',photo.credit);credit.className='petite-photo-credit';box.append(credit)}host.append(box);widgets.push(box)});
  const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,.petite-hero-v35,.petite-photo-widget,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
- const apply=(w)=>{const v=layout[w.dataset.widgetId]||{};w.style.setProperty('--widget-order',Number.isFinite(v.order)?v.order:(w===banner?-100:scope==='pair'?-84:10));w.style.setProperty('--widget-width',Math.max(25,Math.min(100,Number(v.width)||100))+'%');w.style.setProperty('--widget-align',['flex-start','center','flex-end'].includes(v.align)?v.align:'center');w.style.setProperty('align-self',['flex-start','center','flex-end'].includes(v.align)?v.align:'center','important');w.style.setProperty('--widget-height',Number(v.height)>0?Math.max(80,Math.min(600,Number(v.height)))+'px':'');};
+ const apply=(w)=>{const v=layout[w.dataset.widgetId]||{};w.style.setProperty('--widget-order',Number.isFinite(v.order)?v.order:(w===banner?-100:scope==='pair'?-84:10));w.style.setProperty('--widget-width',Math.max(15,Math.min(100,Number(v.width)||100))+'%');w.style.setProperty('--widget-align',['flex-start','center','flex-end'].includes(v.align)?v.align:'center');w.style.setProperty('align-self',['flex-start','center','flex-end'].includes(v.align)?v.align:'center','important');w.style.setProperty('--widget-height',Number(v.height)>0?Math.max(44,Math.min(600,Number(v.height)))+'px':'');};
  async function persist(){if(scope==='home'){if(!user)return;const saved=user.user_metadata?.petite_home_decor||{};user=check(await db.auth.updateUser({data:{petite_home_decor:{...saved,widgetLayout:layout}}})).user}else{if(pair?.id!==key)return;const theme={...pair.theme,petiteDecor:{...pair.theme?.petiteDecor,widgetLayout:layout}};const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());if(pair?.id===key)pair.theme=result.theme}}
  banner.querySelectorAll('.petite-image-change-v44').forEach(el=>el.remove());
  const imageEdit=node('button','');imageEdit.type='button';imageEdit.className='petite-image-change-v44';imageEdit.title='이미지 바꾸기 / 画像を変更';imageEdit.setAttribute('aria-label',imageEdit.title);imageEdit.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg>';
@@ -1036,12 +1036,24 @@ function petiteWidgetsRender(host,banner,d,scope){
  w.onpointerup=e=>{if(!start)return;if(!drag){clean();return}const g=ghost,from=g?.getBoundingClientRect(),to=w.getBoundingClientRect();if(g&&from&&!reduced&&g.animate){ghost=null;const anim=g.animate([{transform:g.style.transform||'none',opacity:1},{transform:'translate3d('+(to.left-drag.rect.left)+'px,'+(to.top-drag.rect.top)+'px,0) scale(1) rotate(0deg)',opacity:0.85}],{duration:270,easing:'cubic-bezier(.2,.85,.25,1)',fill:'forwards'});anim.onfinish=()=>g.remove();anim.oncancel=()=>g.remove()}clean();if(!reduced&&w.animate)w.animate([{opacity:.45,transform:'scale(.98)'},{opacity:1,transform:'scale(1.012)'},{opacity:1,transform:'scale(1)'}],{duration:320,easing:'ease-out'});persist().catch(err=>msg(err.message||String(err)))};
  w.onpointercancel=clean;w.onlostpointercapture=()=>{if(start)clean()};
 
- for(const side of w===banner?['left','right','bottom','bottom-left','bottom-right']:['left','right','bottom']){
-  const corner=side.startsWith('bottom-');
-  const left=side.endsWith('left');
- const resize=node('button',side==='bottom'?'↕':side==='left'?'‹':'›');resize.type='button';resize.className='petite-widget-resize resize-'+side;resize.title=corner?'너비와 높이 조절':side==='bottom'?'높이 조절 / 高さ':'가로 크기 조절 / 幅';resize.setAttribute('aria-label',resize.title);w.append(resize);let rs=null;
- resize.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();e.preventDefault();const rect=w.getBoundingClientRect(),style=getComputedStyle(host);const available=host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0);const align=(layout[w.dataset.widgetId]||{}).align||'center';rs={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,available:Math.max(1,available),align,id:e.pointerId};resize.setPointerCapture(e.pointerId);w.classList.add('widget-moving')};
- resize.onpointermove=e=>{if(!rs||e.pointerId!==rs.id)return;const v=layout[w.dataset.widgetId]||{};if(side==='bottom'||corner){v.height=Math.max(80,Math.min(600,Math.round(rs.height+e.clientY-rs.y)))}if(side!=='bottom'){const delta=(e.clientX-rs.x)*(left?-1:1);const factor=rs.align==='center'?2:1;v.width=Math.max(25,Math.min(100,(rs.width+delta*factor)/rs.available*100));v.align=rs.align==='center'?'center':left?'flex-end':'flex-start'}layout[w.dataset.widgetId]=v;apply(w);w.style.setProperty('align-self',v.align||rs.align,'important')};
+ for(const side of ['left','right','top','bottom','top-left','top-right','bottom-left','bottom-right']){
+  const horizontal=side.includes('left')?-1:side.includes('right')?1:0;
+  const vertical=side.startsWith('top')?-1:side.startsWith('bottom')?1:0;
+  const resize=node('button','');resize.type='button';resize.className='petite-widget-resize resize-'+side;
+  resize.title=horizontal&&vertical?'너비와 높이 조절':vertical?'높이 조절 / 高さ':'가로 크기 조절 / 幅';
+  resize.setAttribute('aria-label',resize.title);w.append(resize);let rs=null;
+  resize.onpointerdown=e=>{if(e.button!==0)return;e.stopPropagation();e.preventDefault();const rect=w.getBoundingClientRect(),style=getComputedStyle(host);const available=host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0);const align=(layout[w.dataset.widgetId]||{}).align||'center';rs={x:e.clientX,y:e.clientY,width:rect.width,height:rect.height,available:Math.max(1,available),align,id:e.pointerId};resize.setPointerCapture(e.pointerId);w.classList.add('widget-moving')};
+  resize.onpointermove=e=>{
+   if(!rs||e.pointerId!==rs.id)return;
+   const v=layout[w.dataset.widgetId]||{};
+   if(vertical)v.height=Math.max(44,Math.min(600,Math.round(rs.height+(e.clientY-rs.y)*vertical)));
+   if(horizontal){
+    const delta=(e.clientX-rs.x)*horizontal*(rs.align==='center'?2:1);
+    v.width=Math.max(15,Math.min(100,(rs.width+delta)/rs.available*100));
+    v.align=rs.align==='center'?'center':horizontal<0?'flex-end':'flex-start';
+   }
+   layout[w.dataset.widgetId]=v;apply(w);
+  };
  resize.onpointerup=()=>{if(!rs)return;rs=null;w.classList.remove('widget-moving');persist().catch(err=>msg(err.message||String(err)))};resize.onpointercancel=()=>{rs=null;w.classList.remove('widget-moving')};
  }
 
@@ -2349,9 +2361,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=31">
+<link rel="stylesheet" href="./home-widgets.css?v=32">
 <script src="./photo-crop.js?v=2"></script>
-<script src="./home-widgets.js?v=30"></script>
+<script src="./home-widgets.js?v=32"></script>
 <script>
 (()=>{
  let backdropPress;

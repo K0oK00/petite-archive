@@ -3,9 +3,8 @@
 .widget-toolbar{justify-content:flex-end;margin-bottom:8px}
 .widget-toolbar:empty{display:none}
 .widget-status:empty{display:none}
-.widget-deck{display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:8px;margin-inline:-4px}
-.widget-frame{position:relative;box-sizing:border-box;width:var(--widget-width,50%);min-width:min(100%,240px);padding:0 4px}
-.widget-frame:has(.archive-home-widget[data-widget-id="calendar"]){min-width:min(100%,228px)}
+.widget-deck{display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:3px;margin-inline:-1px}
+.widget-frame{position:relative;box-sizing:border-box;width:var(--widget-width,50%);min-width:min(100%,72px);padding:0 1px}
 .widget-drop .archive-home-widget{outline:2px dashed var(--ui-accent);outline-offset:-3px}
 .archive-home-widget{height:var(--widget-height,auto);box-sizing:border-box;min-height:0;overflow:auto;position:relative}
 .archive-home-widget[data-tone=rose]{background:color-mix(in srgb,var(--ui-surface,#fff) 84%,#ec86a9)}
@@ -42,7 +41,7 @@
 .archive-home-widget.is-resizing{outline:1px solid var(--ui-accent);outline-offset:-1px}
 body #app .widget-settings{
  position:fixed;inset:var(--widget-settings-y,18px) auto auto var(--widget-settings-x,18px);z-index:2147483000;
- box-sizing:border-box;width:min(var(--widget-settings-width,18rem),calc(100vw - 16px));min-height:min(var(--widget-settings-height,0px),calc(100dvh - 16px));max-height:calc(100dvh - 16px);
+ box-sizing:border-box;width:min(var(--widget-settings-width,18rem),calc(100vw - 16px));height:var(--widget-settings-height,auto);max-height:calc(100dvh - 16px);
  padding:12px 14px 14px;margin:0;border:1px solid var(--panel-line);border-radius:15px;
  --panel-surface:var(--ui-surface,#fff);
  --panel-line:color-mix(in srgb,var(--ui-ink,#302a2e) 15%,transparent);
@@ -81,7 +80,7 @@ body #app .widget-settings-fields>button{justify-self:start;margin:0}
 body #app .archive-home-widget .widget-pair-link{display:flex;width:100%;text-align:left;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
 @media(max-width:500px){
  .widget-deck{margin:0}
- .widget-frame{padding:0;min-width:min(100%,200px)}
+ .widget-frame{padding:0 1px}
 }
 
 .widget-deck{position:relative}
@@ -123,7 +122,6 @@ body #app .widget-settings-fields input[type=color]{height:28px;padding:2px}
 
 .widget-drag-portal{position:fixed;inset:0;pointer-events:none;z-index:2147483000}
 .widget-drag-portal .widget-flying{box-sizing:border-box;max-width:none;min-width:0}
-.widget-frame:has(.widget-calendar-content){min-width:min(100%,150px)}
 .archive-home-widget:has(.widget-calendar-content){overflow:clip;padding:clamp(5px,1.4vw,12px)}
 .widget-calendar-viewport{position:relative;min-width:0}
 .widget-calendar-content{transform-origin:top left;display:flow-root}
@@ -497,4 +495,29 @@ body #app #soloOverview .solo-overview-recent{
 .solo-overview-recent-copy strong{overflow-wrap:anywhere}
 @media(max-width:540px){
  body #app #soloOverview:not([hidden]){grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+}
+
+body #app .widget-settings:not([hidden]){display:flex;flex-direction:column}
+body #app :is(.widget-settings-header,.widget-settings-grip){flex-shrink:0}
+body #app .widget-settings-fields{min-height:0;overflow:auto;overscroll-behavior:contain}
+body #app .petite-widget-v39>.petite-widget-resize{
+ min-width:0!important;min-height:0!important;width:16px!important;height:16px!important;
+ padding:0!important;
+}
+body #app .petite-widget-v39>.resize-top{
+ inset:0 auto auto 50%!important;transform:translateX(-50%)!important;cursor:ns-resize;
+}
+body #app .petite-widget-v39>.resize-top-left{inset:0 auto auto 0!important;cursor:nwse-resize}
+body #app .petite-widget-v39>.resize-top-right{inset:0 0 auto auto!important;cursor:nesw-resize}
+body #app :is(#landing,#detail)>.petite-widget-v39>.petite-widget-resize.resize-bottom-left{
+ inset:auto auto 0 0!important;width:16px!important;height:16px!important;cursor:nesw-resize;
+}
+body #app :is(#landing,#detail)>.petite-widget-v39>.petite-widget-resize.resize-bottom-right{
+ inset:auto 0 0 auto!important;width:16px!important;height:16px!important;cursor:nwse-resize;
+}
+body #app .petite-widget-v39>:is(.resize-top,.resize-bottom){
+ width:calc(100% - 36px)!important;height:9px!important;
+}
+body #app .petite-widget-v39>:is(.resize-left,.resize-right){
+ width:9px!important;height:calc(100% - 36px)!important;
 }
