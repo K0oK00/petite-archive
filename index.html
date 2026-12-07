@@ -967,7 +967,7 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
  if(window.mountPetiteWidgets){
   wrap.disposeWidgets=window.mountPetiteWidgets(wrap,{
    calendar,recent,rows,ja,makeCalendar,makeRecent,
-   addPhoto:()=>addPetitePhotoWidget(pairPage?'pair':'home'),
+   addPhoto:(!pairPage||pairPage.owner_id===user?.id)?()=>addPetitePhotoWidget(pairPage?'pair':'home'):null,
    account:pairPage?user?.id:($('app').classList.contains('archive-guest')?null:user?.id),
    scope:pairPage?'pair:'+pairPage.id:(homeTarget==='room'?room:'home'),
    pairPage:!!pairPage,
@@ -1401,7 +1401,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='ban
    const root=savedRoot()||{};
    const next={...root,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
    if(widgetId==='banner')Object.assign(next,patch);
-   else next.photoWidgets=(root.photoWidgets||[]).map(p=>p.id===widgetId?{...p,decor:{...initial,...patch}}:p);
+   else next.photoWidgets=(root.photoWidgets||[]).map((p,i)=>(p.id||'photo'+i)===widgetId?{...p,decor:{...initial,...patch}}:p);
    if(scope==='home'){
     const result=check(await db.auth.updateUser({data:{petite_home_decor:next}}));
     if(user?.id===owner)user=result.user;
@@ -1449,7 +1449,7 @@ function petiteWidgetsRender(host,banner,d,scope){
    edit.onclick=editPhoto;box.append(edit);
    box.ondblclick=e=>{if(!e.target.closest('button'))editPhoto()};
    const del=node('button','×');del.type='button';del.className='petite-photo-remove';del.title='위젯 삭제 / 削除';del.setAttribute('aria-label',del.title);
-   del.onclick=run(async()=>{if(!confirm('사진 위젯을 삭제할까요?'))return;await changePetitePhotoWidgets(scope,items=>items.filter(p=>p.id!==id),id)});
+   del.onclick=run(async()=>{if(!confirm('사진 위젯을 삭제할까요?'))return;await changePetitePhotoWidgets(scope,items=>items.filter((p,i)=>(p.id||'photo'+i)!==id),id)});
    box.append(del);
   }
  });
@@ -2547,8 +2547,8 @@ body #app.pair-navigation>.petite-sitebar #petitePairNav button .side-icon-v37{w
 body #app.pair-navigation>.petite-sitebar #petitePairNav button .tab-title-en{display:none!important}
 body #app.pair-navigation>.petite-sitebar #petitePairNav button .tab-title-ko{margin:0!important;overflow-wrap:anywhere;font-size:12px!important;color:inherit!important}
 body #app.pair-navigation.sidebar-mini>.petite-sitebar #petitePairNav button{justify-content:center!important;padding-inline:2px!important}
-body #app #detail:has(>.petite-hero-v35:not([hidden])>.hero-caption) #heading{display:none!important}
-body #app #detail:has(>.petite-hero-v35:not([hidden])>.hero-caption) .pair-summary:has(>#pairCover:empty):not(:has(#pairStage img:not([hidden]))){display:none!important}
+body #app #detail:has(>.petite-hero-v35:not(.petite-photo-widget):not([hidden])>.hero-caption) #heading{display:none!important}
+body #app #detail:has(>.petite-hero-v35:not(.petite-photo-widget):not([hidden])>.hero-caption) .pair-summary:has(>#pairCover:empty):not(:has(#pairStage img:not([hidden]))){display:none!important}
 #pairRecordHeader{order:-55;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 #pairRecordHeader h3{flex:1 0 auto;min-width:0;font-size:15px;margin:0;font-weight:600}
 body #app #detail #pairRecordHeader #recordSearch{flex:1 1 145px;width:auto!important;max-width:100%;min-width:0;margin:0!important}
@@ -2860,7 +2860,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 </style>
 <link rel="stylesheet" href="./home-widgets.css?v=41">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=36"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=37"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
