@@ -556,3 +556,47 @@ body #app :is(#landing,#detail) > .petite-hero-v35[data-banner-caption] > .hero-
 body #app .banner-widget-settings .gallery-pick-row{margin:0}
 body #app .banner-widget-settings .widget-settings-page > button{justify-self:start}
 body #app :is(#landing,#detail) > .petite-hero-v35{touch-action:manipulation}
+
+.banner-particles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.banner-particles i{
+ position:absolute;left:var(--particle-x);top:-15%;display:block;
+ animation-delay:var(--particle-delay);animation-duration:var(--particle-speed);
+ animation-iteration-count:infinite;animation-timing-function:linear;
+}
+.banner-particles[data-effect=rain] i{
+ width:1px;height:23px;background:linear-gradient(transparent,#e9f7ffcc);
+ animation-name:petite-banner-rain;
+}
+.banner-particles[data-effect=snow] i{
+ width:5px;height:5px;border-radius:50%;background:#f9fdffeb;
+ box-shadow:0 0 5px #ebf8ffbb;animation-name:petite-banner-snow;
+}
+.banner-particles[data-effect=hearts] i{
+ top:auto;bottom:-20%;font-size:17px;font-style:normal;color:#f9a2c7;
+ text-shadow:0 1px 4px #7d3e62a0;animation-name:petite-banner-hearts;
+}
+body #app :is(#landing,#detail) > .petite-hero-v35 > .hero-caption{position:relative;z-index:2}
+@keyframes petite-banner-rain{
+ from{top:-18%;transform:translateX(16px) rotate(15deg)}
+ to{top:103%;transform:translateX(-21px) rotate(15deg)}
+}
+@keyframes petite-banner-snow{
+ 0%{top:-9%;opacity:0;transform:translateX(0) scale(var(--particle-scale))}
+ 18%{opacity:1}
+ 60%{transform:translateX(12px) scale(var(--particle-scale))}
+ 100%{top:103%;opacity:.45;transform:translateX(-9px) scale(var(--particle-scale))}
+}
+@keyframes petite-banner-hearts{
+ 0%{bottom:-18%;opacity:0;transform:rotate(-13deg) scale(.5)}
+ 23%{opacity:.95;transform:translateX(8px) rotate(8deg) scale(var(--particle-scale))}
+ 100%{bottom:105%;opacity:0;transform:translateX(-18px) rotate(-12deg) scale(var(--particle-scale))}
+}
+@media(prefers-reduced-motion:reduce){.banner-particles{display:none}}
+.banner-slide-nav{
+ position:absolute;inset:auto auto 6px 8px;display:flex;align-items:center;gap:3px;z-index:6;
+ padding:0 3px;border-radius:20px;background:#fffc;color:#382d36;font-size:11px;
+}
+body #app .petite-hero-v35 .banner-slide-nav button{
+ min-width:28px;min-height:28px;padding:0;margin:0;background:transparent!important;
+ color:inherit!important;border:0!important;font-size:17px;
+}

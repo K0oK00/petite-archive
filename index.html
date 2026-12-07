@@ -1006,8 +1006,92 @@ function petiteDecorApply(raw,scope){
 
  petiteWidgetsRender(host,banner,d,scope);
 }
+const bannerRotations=new WeakMap();
+const bannerEffects=['none','hearts','rain','snow'];
+function petiteBannerSlides(decor){
+ const slides=Array.isArray(decor.bannerSlides)?decor.bannerSlides.slice(0,8).map(item=>({
+  url:typeof item?.url==='string'?item.url:'',effect:bannerEffects.includes(item?.effect)?item.effect:'none'
+ })):[];
+ if(decor.banner!=null&&slides[0]&&slides[0].url!==decor.banner)slides[0]={url:decor.banner,effect:slides[0].effect};
+ if(!slides.length&&decor.banner)slides.push({url:decor.banner,effect:'none'});
+ return slides.filter(item=>validArchiveImage(item.url));
+}
+function paintBannerEffect(banner,effect){
+ const previous=banner.querySelector(':scope > .banner-particles');
+ if(previous?.dataset.effect===effect)return;
+ previous?.remove();
+ if(!bannerEffects.includes(effect)||effect==='none')return;
+ const layer=node('span','');layer.className='banner-particles';layer.dataset.effect=effect;
+ layer.setAttribute('aria-hidden','true');
+ for(let i=0;i<(effect==='hearts'?10:18);i++){
+  const particle=node('i',effect==='hearts'?'♥':'');
+  particle.style.setProperty('--particle-x',((i*61+8)%100)+'%');
+  particle.style.setProperty('--particle-delay',-(i*.71)+'s');
+  particle.style.setProperty('--particle-speed',(effect==='rain'?0.8+i%5*.13:3.7+i%5*.64)+'s');
+  particle.style.setProperty('--particle-scale',String(.65+i%4*.19));
+  layer.append(particle);
+ }
+ banner.prepend(layer);
+}
+function stopBannerRotation(banner){
+ const state=bannerRotations.get(banner);
+ if(state){
+  clearInterval(state.timer);
+  for(const url of state.owned){URL.revokeObjectURL(url);privateImageURLs.delete(url)}
+ }
+ banner.querySelector(':scope > .banner-slide-nav')?.remove();
+ bannerRotations.delete(banner);
+ privateImageRequests.delete(banner);
+}
+function playBannerSlides(banner,decor){
+ stopBannerRotation(banner);
+ const slides=petiteBannerSlides(decor);
+ const state={index:0,account:user?.id,cache:new Map(),owned:new Set()};
+ bannerRotations.set(banner,state);
+ async function show(index){
+  const slide=slides[index];state.index=index;
+  if(!slide){archiveImageBg(banner,'');paintBannerEffect(banner,'none');return}
+  try{
+   if(!state.cache.has(slide.url))state.cache.set(slide.url,resolvePrivateImage(slide.url).then(url=>{
+    if(url&&privateImagePath(slide.url)){
+     if(bannerRotations.get(banner)!==state){URL.revokeObjectURL(url);privateImageURLs.delete(url);return ''}
+     state.owned.add(url);
+    }
+    return url;
+   }));
+   const url=await state.cache.get(slide.url);
+   if(!url)state.cache.delete(slide.url);
+   if(bannerRotations.get(banner)!==state||state.account!==user?.id||state.index!==index)return;
+   banner.style.backgroundImage=url?'url('+JSON.stringify(url)+')':'none';
+   paintBannerEffect(banner,slide.effect);
+   const number=banner.querySelector(':scope > .banner-slide-nav > span');
+   if(number)number.textContent=(index+1)+' / '+slides.length;
+  }catch{state.cache.delete(slide.url)}
+ }
+ banner.style.backgroundImage='none';
+ paintBannerEffect(banner,'none');
+ show(0);
+ if(slides.length>1){
+  const ja=$('lang').value==='ja';
+  const nav=node('div','');nav.className='banner-slide-nav';
+  const previous=node('button','‹'),next=node('button','›');
+  previous.type=next.type='button';
+  previous.setAttribute('aria-label',ja?'前の写真':'이전 사진');
+  next.setAttribute('aria-label',ja?'次の写真':'다음 사진');
+  previous.onclick=()=>show((state.index-1+slides.length)%slides.length);
+  next.onclick=()=>show((state.index+1)%slides.length);
+  nav.append(previous,node('span','1 / '+slides.length),next);banner.append(nav);
+ }
+ if(slides.length>1&&decor.bannerAuto!=='off'){
+  const seconds=Math.max(3,Math.min(30,Number(decor.bannerInterval)||6));
+  state.timer=setInterval(()=>{
+   if(!banner.isConnected||user?.id!==state.account){stopBannerRotation(banner);return}
+   if(!document.hidden&&banner.getClientRects().length)show((state.index+1)%slides.length);
+  },seconds*1000);
+ }
+}
 function paintPetiteBanner(banner,decor,scope,loadImage=true){
- if(loadImage)archiveImageBg(banner,decor.banner);
+ if(loadImage)playBannerSlides(banner,decor);
  banner.style.backgroundPosition=decor.bannerPosition||'center';
  banner.dataset.bannerFit=decor.bannerFit==='contain'?'contain':'cover';
  banner.dataset.bannerShape=['round','square','postcard'].includes(decor.bannerShape)?decor.bannerShape:'round';
@@ -1042,10 +1126,14 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  const status=node('p','');status.setAttribute('role','status');
  const panes={photo:node('div',''),design:node('div',''),text:node('div','')};
  const controls={};
- let closed=false,committed=false,busy=false,cropping=false,pendingPhoto=null,previewUrl;
+ let closed=false,committed=false,busy=false,cropping=false;
+ const slides=petiteBannerSlides(initial);
+ if(!slides.length)slides.push({url:'',effect:'none'});
+ let selectedSlide=0;
+ stopBannerRotation(banner);
  function update(name,value){
   draft[name]=value;
-  paintPetiteBanner(banner,draft,scope,name==='banner');
+  paintPetiteBanner(banner,draft,scope,false);
  }
  function field(group,name,label,value,choices){
   const wrapper=node('label',label),input=document.createElement(choices?'select':'input');
@@ -1066,33 +1154,81 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   panes[id].className='widget-settings-page';
   controls[id]=action(label,()=>select(id));tabs.append(controls[id]);
  }
- const image=field(panes.photo,'banner',t('사진 주소','画像URL'),draft.banner||'');
+ const slideChoices=document.createElement('select');
+ slideChoices.setAttribute('aria-label',t('꾸밀 사진','編集する写真'));
+ const slideActions=node('div','');slideActions.className='widget-calendar-photo-actions';
+ const addSlide=action(t('＋ 사진 추가','＋ 写真を追加'),()=>{
+  if(slides.length>=8)return;
+  slides.push({url:'',effect:'none'});
+  selectedSlide=slides.length-1;refreshSlide();
+ });
+ const removeSlide=action(t('이 사진 빼기','この写真を外す'),()=>{
+  releasePreview(slides[selectedSlide]);
+  slides.splice(selectedSlide,1);
+  if(!slides.length)slides.push({url:'',effect:'none'});
+  selectedSlide=Math.min(selectedSlide,slides.length-1);refreshSlide();
+ });
+ slideActions.append(addSlide,removeSlide);
+ panes.photo.append(slideChoices,slideActions);
+ const image=field(panes.photo,'banner',t('사진 주소','画像URL'),'');
+ const effect=field(panes.photo,'effect',t('이 사진 효과','この写真の効果'),'none',[
+  ['none',t('없음','なし')],['hearts',t('하트 뿅뿅','ハート')],['rain',t('비','雨')],['snow',t('눈','雪')]
+ ]);
  const file=document.createElement('input');
  file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';file.hidden=true;
- const choose=action(t('갤러리에서 선택','ギャラリーから選ぶ'),()=>file.click());
- function releasePreview(){
-  if(previewUrl)URL.revokeObjectURL(previewUrl);
-  previewUrl=undefined;pendingPhoto=null;
+ const choose=action(t('사진·GIF 고르기','画像・GIFを選ぶ'),()=>file.click());
+ const help=node('small',t('GIF는 자르기 창에서 움직이는 원본 사용을 누르면 돼.','GIFは切り抜き画面でアニメーションの原本を使用できます。'));
+ function releasePreview(slide){
+  if(slide.preview)URL.revokeObjectURL(slide.preview);
+  delete slide.preview;delete slide.pending;
  }
- image.addEventListener('input',releasePreview);
+ function paintSlide(){
+  const slide=slides[selectedSlide];
+  if(slide.preview){
+   privateImageRequests.delete(banner);
+   banner.style.backgroundImage='url('+JSON.stringify(slide.preview)+')';
+  }else archiveImageBg(banner,slide.url);
+  paintBannerEffect(banner,slide.effect);
+ }
+ function refreshSlide(){
+  slideChoices.replaceChildren(...slides.map((slide,i)=>{
+   const label=t('사진 ','写真 ')+(i+1)+(slide.pending?.type==='image/gif'?' · GIF':'');
+   const option=node('option',label);option.value=String(i);return option;
+  }));
+  slideChoices.value=String(selectedSlide);
+  const slide=slides[selectedSlide];
+  image.value=slide.url;effect.value=slide.effect;
+  addSlide.disabled=slides.length>=8;
+  removeSlide.disabled=slides.length===1&&!slide.url&&!slide.pending;
+  paintSlide();
+ }
+ slideChoices.onchange=()=>{selectedSlide=Number(slideChoices.value);refreshSlide()};
+ image.oninput=()=>{
+  const slide=slides[selectedSlide];releasePreview(slide);slide.url=image.value.trim();
+  removeSlide.disabled=slides.length===1&&!slide.url;paintSlide();
+ };
+ effect.oninput=()=>{slides[selectedSlide].effect=effect.value;paintBannerEffect(banner,effect.value)};
  file.onchange=async()=>{
   const original=file.files[0];file.value='';
   if(!original||cropping)return;
+  const slide=slides[selectedSlide];
   cropping=true;choose.disabled=true;save.disabled=true;
   try{
    const cropped=await window.cropArchivePhoto(original,{ja,ratio:decorPhotoRatio(host,layout,'banner',Number(draft.bannerHeight)||180)});
-   if(!cropped||closed||!validOwner())return;
-   releasePreview();
-   pendingPhoto=cropped;previewUrl=URL.createObjectURL(cropped);
-   privateImageRequests.delete(banner);
-   banner.style.backgroundImage='url('+JSON.stringify(previewUrl)+')';
+   if(!cropped||closed||!validOwner()||!slides.includes(slide))return;
+   releasePreview(slide);slide.url='';
+   slide.pending=cropped;slide.preview=URL.createObjectURL(cropped);
+   refreshSlide();
    status.textContent=t('저장하면 비공개 저장소에 올라가.','保存すると非公開ストレージにアップロードされます。');
   }catch(error){status.textContent=error.message}
   finally{cropping=false;choose.disabled=false;save.disabled=false}
  };
- const photoActions=node('div','');photoActions.className='widget-calendar-photo-actions';
- photoActions.append(choose,action(t('사진 빼기','写真を外す'),()=>{image.value='';image.dispatchEvent(new Event('input'));}));
- panes.photo.append(photoActions,file);
+ panes.photo.append(choose,help,file);
+ field(panes.photo,'bannerAuto',t('자동으로 넘기기','自動切り替え'),draft.bannerAuto||'on',
+  [['on',t('켜기','オン')],['off',t('끄기','オフ')]]);
+ field(panes.photo,'bannerInterval',t('넘기는 간격','切り替え間隔'),String(draft.bannerInterval||6),
+  [3,6,10,15,30].map(time=>[String(time),time+t('초','秒')]));
+ refreshSlide();
  field(panes.photo,'bannerFit',t('사진 맞춤','画像の収め方'),draft.bannerFit||'cover',
   [['cover',t('꽉 채우기','全体を覆う')],['contain',t('전체 보기','全体を表示')]]);
  field(panes.photo,'bannerPosition',t('사진 위치','画像の位置'),draft.bannerPosition||'center',
@@ -1110,17 +1246,26 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  field(panes.text,'bannerTextColor',t('글자색','文字色'),draft.bannerTextColor||'#30272d');
  const save=action(t('저장','保存'),async()=>{
   if(busy||cropping||!validOwner())return;
-  const value=image.value.trim();
-  if(!pendingPhoto&&value&&!privateImagePath(value)&&!/^https:\/\//i.test(value)){
+  if(slides.some(slide=>!slide.pending&&slide.url&&!privateImagePath(slide.url)&&!/^https:\/\//i.test(slide.url))){
    status.textContent=t('HTTPS 사진 주소를 입력해 줘.','HTTPSの画像URLを入力してください。');return;
   }
-  const patch={banner:value};
-  for(const name of ['bannerFit','bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor']){
+  const patch={};
+  for(const name of ['bannerFit','bannerPosition','bannerShape','bannerColor','bannerTint','bannerText','bannerTextVisible','bannerCaption','bannerTextColor','bannerAuto','bannerInterval']){
    if(draft[name]!==initial[name])patch[name]=draft[name];
   }
   busy=true;save.disabled=true;body.inert=true;status.textContent=t('저장 중…','保存中…');
   try{
-   if(pendingPhoto)patch.banner=await uploadArchivePhoto(pendingPhoto,scope==='home'?'user/'+owner:'pair/'+key);
+   const queued=slides.map(slide=>({...slide,source:slide}));
+   for(const slide of queued){
+    if(!validOwner())return;
+    if(slide.pending){
+     slide.url=await uploadArchivePhoto(slide.pending,scope==='home'?'user/'+owner:'pair/'+key);
+     slide.source.url=slide.url;
+     releasePreview(slide.source);
+    }
+   }
+   patch.bannerSlides=queued.filter(slide=>slide.url).map(({url,effect})=>({url,effect}));
+   patch.banner=patch.bannerSlides[0]?.url||'';
    if(!validOwner())return;
    const next={...saved(),...patch,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
    if(scope==='home'){
@@ -1146,7 +1291,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  body.append(tabs,...Object.values(panes),actions,status);
  select('photo');
  const editor=window.openPetiteBannerWindow?.(banner,t('배너 꾸미기','バナーの装飾'),body,()=>{
-  closed=true;releasePreview();
+  closed=true;slides.forEach(releasePreview);
   if(!committed&&validOwner()&&!host.hidden)paintPetiteBanner(banner,initial,scope);
  });
  if(editor&&!closed)document.querySelector('.banner-widget-settings').dataset.bannerKey=key;
@@ -2542,7 +2687,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=35">
+<link rel="stylesheet" href="./home-widgets.css?v=36">
 <script src="./photo-crop.js?v=2"></script>
 <script src="./home-widgets.js?v=35"></script>
 <script>
