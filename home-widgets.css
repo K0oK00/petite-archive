@@ -395,3 +395,22 @@ body #app .widget-settings .widget-theme-preview[data-calendar-shape=wall]{paddi
 }
 .widget-calendar-photo[hidden],.widget-calendar-photo-actions button[hidden]{display:none}
 .widget-calendar-photo-actions{display:flex;flex-wrap:wrap;gap:6px}
+
+dialog.archive-photo-crop{
+ box-sizing:border-box;width:min(510px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+ overflow:auto;padding:16px;border:1px solid var(--ui-line,#ddd);border-radius:14px;
+ background:var(--ui-surface,#fff);color:var(--ui-ink,#2b2529);
+}
+dialog.archive-photo-crop::backdrop{background:#2019227a}
+.archive-photo-crop h2{margin:0 0 10px;font-size:1rem}
+.archive-photo-crop-frame{
+ position:relative;overflow:hidden;margin:0 auto 12px;
+ background:#eee;touch-action:none;cursor:grab;user-select:none
+}
+.archive-photo-crop-frame.is-round{border-radius:50%}
+.archive-photo-crop-frame img{position:absolute;max-width:none;max-height:none;margin:0;pointer-events:none}
+.archive-photo-crop-controls{display:grid;gap:5px}
+.archive-photo-crop-controls label{display:grid;grid-template-columns:4em minmax(0,1fr);align-items:center;gap:8px}
+.archive-photo-crop-controls input[type=range]{width:100%;padding:0;margin:0}
+.archive-photo-crop-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.archive-photo-crop-actions button{min-height:38px}

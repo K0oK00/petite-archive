@@ -520,25 +520,6 @@
       else calendarPhoto.removeAttribute('src');
       fitCalendar();
     }
-    async function prepareCalendarPhoto(file) {
-      const source = URL.createObjectURL(file);
-      try {
-        const image = new Image();
-        image.src = source;
-        await image.decode();
-        const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const drawing = canvas.getContext('2d');
-        drawing.fillStyle = '#ffffff';
-        drawing.fillRect(0, 0, canvas.width, canvas.height);
-        drawing.drawImage(image, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.83);
-      } finally {
-        URL.revokeObjectURL(source);
-      }
-    }
     showCalendarPhoto();
 
     function calendarPhotoSettings() {
@@ -581,7 +562,19 @@
         const revision = ++photoRevision;
         message.textContent = t('사진 준비 중…', '写真を準備中…');
         try {
-          const source = await prepareCalendarPhoto(file);
+          const width = calendarContent.offsetWidth || 228;
+          const height = Math.max(76, Math.min(innerWidth * 0.25, 158));
+          const cropped = await window.cropArchivePhoto(file, { ratio: width / height, ja, local: true });
+          if (!cropped) {
+            if (revision === photoRevision) message.textContent = '';
+            return;
+          }
+          const source = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(cropped);
+          });
           if (revision === photoRevision && deck.isConnected) writePhoto(source);
         } catch {
           if (revision === photoRevision) message.textContent = t('이 사진을 열 수 없어. 다른 사진을 골라 줘.', 'この写真を開けません。別の写真を選んでください。');
