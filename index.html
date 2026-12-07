@@ -864,7 +864,6 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
  wrap.append(calendar,recent);
 
  const now=new Date();
- let month=new Date(now.getFullYear(),now.getMonth(),1);
  const anniversaries=new Map();
  for(const item of rows){
   const decor=item.theme?.petiteDecor;
@@ -888,6 +887,9 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
   button.onclick=action;
   return button;
  }
+ function makeCalendar(calendar=node('section','')){
+ calendar.className='archive-home-widget';
+ let month=new Date(now.getFullYear(),now.getMonth(),1);
  const calendarTitle=node('h3',ja?'カレンダー':'달력');
  const calendarViewport=node('div','');calendarViewport.className='widget-calendar-viewport';
  const calendarContent=node('div','');calendarContent.className='widget-calendar-content';
@@ -942,8 +944,12 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
   calendarContent.append(calendarArt,calendarPhoto,head,grid,detail);
   if(focus)(focus<0?previous:next).focus();
  }
- drawCalendar();
+ drawCalendar();return calendar;
+ }
+ makeCalendar(calendar);
 
+ function makeRecent(recent=node('section','')){
+ recent.className='archive-home-widget widget-recent';
  recent.append(node('h3',ja?'最近追加したペア':'최근 추가한 페어'));
  const latest=rows.filter(item=>item.created_at&&!Number.isNaN(Date.parse(item.created_at)))
   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,3);
@@ -955,9 +961,13 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
   link.append(date);recent.append(link);
  }
  if(!latest.length)recent.append(node('p',ja?'まだペアがありません。':'아직 등록된 페어가 없어.'));
+ return recent;
+ }
+ makeRecent(recent);
  if(window.mountPetiteWidgets){
   wrap.disposeWidgets=window.mountPetiteWidgets(wrap,{
-   calendar,recent,rows,ja,
+   calendar,recent,rows,ja,makeCalendar,makeRecent,
+   addPhoto:()=>addPetitePhotoWidget(pairPage?'pair':'home'),
    account:pairPage?user?.id:($('app').classList.contains('archive-guest')?null:user?.id),
    scope:pairPage?'pair:'+pairPage.id:(homeTarget==='room'?room:'home'),
    pairPage:!!pairPage,
@@ -1000,7 +1010,7 @@ function petiteDecorApply(raw,scope){
  if(scope==='home'){document.querySelector('main>header h1').textContent=d.title.trim()||'Petite Archive';$('subtitle').textContent=d.subtitle.trim()||'나만의 작은 이야기 보관함'}
  const surface=scope==='home'?$('landing'):$('detail').querySelector('.pair-summary');
  const valid=validArchiveImage(d.banner||'');surface.classList.toggle('petite-custom-banner',valid);archiveImageBg(surface,d.banner,'--petite-banner');
- const host=scope==='home'?$('landing'):$('detail');let banner=host.querySelector(':scope > .petite-hero-v35');if(!banner){banner=node('div','');banner.className='petite-hero-v35';host.prepend(banner)}banner.hidden=d.bannerVisible==='off';
+ const host=scope==='home'?$('landing'):$('detail');let banner=host.querySelector(':scope > .petite-hero-v35:not(.petite-photo-widget)');if(!banner){banner=node('div','');banner.className='petite-hero-v35';host.prepend(banner)}banner.hidden=d.bannerVisible==='off';
  banner.style.setProperty('--hero-height',Math.max(80,Math.min(440,Number(d.bannerHeight)||180))+'px');
  paintPetiteBanner(banner,d,scope);
 
@@ -1027,7 +1037,7 @@ function bannerEffectOptions(slide){
  return {effect,effectColor,effectSize:Number.isFinite(effectSize)?Math.max(50,Math.min(220,effectSize)):100};
 }
 function petiteBannerSlides(decor){
- const slides=Array.isArray(decor.bannerSlides)?decor.bannerSlides.slice(0,8).map(item=>({
+ const slides=Array.isArray(decor.bannerSlides)?decor.bannerSlides.map(item=>({
   url:typeof item?.url==='string'?item.url:'',...bannerEffectOptions(item),crop:bannerCrop(item?.crop)
  })):[];
  if(decor.banner!=null&&slides[0]&&slides[0].url!==decor.banner)slides[0]={...slides[0],url:decor.banner,crop:null};
@@ -1186,11 +1196,13 @@ function paintPetiteBanner(banner,decor,scope,loadImage=true){
   }
  }
 }
-function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
- if(document.querySelector('.banner-widget-settings')?.dataset.bannerKey===key)return;
+function openPetiteBannerEditor(host,banner,decor,scope,key,layout,widgetId='banner'){
+ const editorKey=key+':'+widgetId;
+ if(document.querySelector('.banner-widget-settings')?.dataset.bannerKey===editorKey)return;
  const owner=user?.id;
  if(!owner||(scope==='pair'&&(pair?.id!==key||pair.owner_id!==owner)))return;
- const saved=()=>scope==='home'?user?.user_metadata?.petite_home_decor:pair?.theme?.petiteDecor;
+ const savedRoot=()=>scope==='home'?user?.user_metadata?.petite_home_decor:pair?.theme?.petiteDecor;
+ const saved=()=>widgetId==='banner'?savedRoot():(savedRoot()?.photoWidgets||[]).find(p=>p.id===widgetId)?.decor;
  const initial={...decor,...saved()},draft={...initial};
  const validOwner=()=>user?.id===owner&&(scope==='home'||pair?.id===key);
  const ja=$('lang').value==='ja',t=(ko,jp)=>ja?jp:ko;
@@ -1231,7 +1243,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  slideChoices.setAttribute('aria-label',t('꾸밀 사진','編集する写真'));
  const slideActions=node('div','');slideActions.className='widget-calendar-photo-actions';
  const addSlide=action(t('＋ 사진 추가','＋ 写真を追加'),()=>{
-  if(slides.length>=8)return;
+  
   slides.push({url:'',effect:'none'});
   selectedSlide=slides.length-1;refreshSlide();
  });
@@ -1305,7 +1317,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
   slideChoices.value=String(selectedSlide);
   const slide=slides[selectedSlide];
   image.value=slide.url;refreshEffect();
-  addSlide.disabled=slides.length>=8;
+  addSlide.disabled=false;
   removeSlide.disabled=slides.length===1&&!slide.url&&!slide.pending;
   paintSlide();
  }
@@ -1329,7 +1341,7 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
     throw Error(t('GIF는 ‘움짤만 고르기’에서 선택해 줘.','GIFは「GIFのみ選ぶ」から選んでください。'));
    }
    const result=await window.cropArchivePhoto(gif||original,{
-    ja,ratio:decorPhotoRatio(host,layout,'banner',Number(draft.bannerHeight)||180),preserveGif:!!gif
+    ja,ratio:decorPhotoRatio(host,layout,widgetId,Number(draft.bannerHeight)||180),preserveGif:!!gif
    });
    if(!result||closed||!validOwner()||!slides.includes(slide))return;
    const cropped=gif?result.file:result;
@@ -1386,7 +1398,10 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
    patch.bannerSlides=queued.filter(slide=>slide.url).map(slide=>({url:slide.url,...bannerEffectOptions(slide),...(slide.crop&&{crop:slide.crop})}));
    patch.banner=patch.bannerSlides[0]?.url||'';
    if(!validOwner())return;
-   const next={...saved(),...patch,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
+   const root=savedRoot()||{};
+   const next={...root,widgetLayout:petiteWidgetDrafts[key]?.layout||layout};
+   if(widgetId==='banner')Object.assign(next,patch);
+   else next.photoWidgets=(root.photoWidgets||[]).map(p=>p.id===widgetId?{...p,decor:{...initial,...patch}}:p);
    if(scope==='home'){
     const result=check(await db.auth.updateUser({data:{petite_home_decor:next}}));
     if(user?.id===owner)user=result.user;
@@ -1409,21 +1424,36 @@ function openPetiteBannerEditor(host,banner,decor,scope,key,layout){
  actions.append(save,action(t('취소','キャンセル'),()=>editor?.close()));
  body.append(tabs,...Object.values(panes),actions,status);
  select('photo');
- const editor=window.openPetiteBannerWindow?.(banner,t('배너 꾸미기','バナーの装飾'),body,()=>{
+ const editor=window.openPetiteBannerWindow?.(banner,widgetId==='banner'?t('배너 꾸미기','バナーの装飾'):t('사진 위젯 꾸미기','写真ウィジェットの装飾'),body,()=>{
   closed=true;slides.forEach(releasePreview);
   if(!committed&&validOwner()&&!host.hidden)paintPetiteBanner(banner,initial,scope);
  });
- if(editor&&!closed)document.querySelector('.banner-widget-settings').dataset.bannerKey=key;
+ if(editor&&!closed)document.querySelector('.banner-widget-settings').dataset.bannerKey=editorKey;
 }
 const petiteWidgetDrafts={};
 function petiteWidgetsRender(host,banner,d,scope){
  const key=scope==='home'?'home':pair?.id;if(!key)return;
  const old=petiteWidgetDrafts[key]||{};const layout=d.widgetLayout||old.layout||{};petiteWidgetDrafts[key]={layout};
- host.querySelectorAll(':scope > .petite-photo-widget').forEach(n=>n.remove());
+ host.querySelectorAll(':scope > .petite-photo-widget').forEach(n=>{stopBannerRotation(n);n.remove()});
  const widgets=[banner];banner.dataset.widgetId='banner';
  const photos=Array.isArray(d.photoWidgets)?d.photoWidgets:[];
- photos.slice(0,12).forEach((photo,i)=>{if(!validArchiveImage(photo.url||''))return;const box=node('div','');box.className='petite-photo-widget';box.dataset.widgetId=photo.id||'photo'+i;archiveImageBg(box,photo.url);box.style.setProperty('--photo-height',Math.max(80,Math.min(600,Number(photo.height)||180))+'px');box.style.backgroundSize=photo.fit==='contain'?'contain':'cover';if(photo.credit){const credit=node('span',photo.credit);credit.className='petite-photo-credit';box.append(credit)}host.append(box);widgets.push(box)});
- const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,.petite-hero-v35,.petite-photo-widget,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
+ photos.forEach((photo,i)=>{
+  const id=photo.id||'photo'+i;
+  const config={banner:photo.url||'',bannerHeight:Number(photo.height)||180,bannerText:photo.credit||'',bannerTextVisible:photo.credit?'on':'off',...photo.decor};
+  const box=node('div','');box.className='petite-photo-widget petite-hero-v35';box.dataset.widgetId=id;
+  box.style.setProperty('--hero-height',Math.max(44,Math.min(600,Number(config.bannerHeight)||180))+'px');
+  paintPetiteBanner(box,config,scope);host.append(box);widgets.push(box);
+  if(user&&(scope==='home'||pair?.owner_id===user.id)){
+   const edit=node('button','✎');edit.type='button';edit.className='petite-image-change-v44';edit.title='사진 위젯 꾸미기 / 写真の装飾';edit.setAttribute('aria-label',edit.title);
+   const editPhoto=()=>openPetiteBannerEditor(host,box,config,scope,key,layout,id);
+   edit.onclick=editPhoto;box.append(edit);
+   box.ondblclick=e=>{if(!e.target.closest('button'))editPhoto()};
+   const del=node('button','×');del.type='button';del.className='petite-photo-remove';del.title='위젯 삭제 / 削除';del.setAttribute('aria-label',del.title);
+   del.onclick=run(async()=>{if(!confirm('사진 위젯을 삭제할까요?'))return;await changePetitePhotoWidgets(scope,items=>items.filter(p=>p.id!==id),id)});
+   box.append(del);
+  }
+ });
+ const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
  const apply=(w)=>{const v=layout[w.dataset.widgetId]||{};w.style.setProperty('--widget-order',Number.isFinite(v.order)?v.order:(w===banner?-100:scope==='pair'?-84:10));w.style.setProperty('--widget-width',Math.max(15,Math.min(100,Number(v.width)||100))+'%');w.style.setProperty('--widget-align',['flex-start','center','flex-end'].includes(v.align)?v.align:'center');w.style.setProperty('align-self',['flex-start','center','flex-end'].includes(v.align)?v.align:'center','important');w.style.setProperty('--widget-height',Number(v.height)>0?Math.max(44,Math.min(600,Number(v.height)))+'px':'');};
  async function persist(){if(scope==='home'){if(!user)return;const saved=user.user_metadata?.petite_home_decor||{};user=check(await db.auth.updateUser({data:{petite_home_decor:{...saved,widgetLayout:layout}}})).user}else{if(pair?.id!==key)return;const theme={...pair.theme,petiteDecor:{...pair.theme?.petiteDecor,widgetLayout:layout}};const result=check(await db.from('pairs').update({theme}).eq('id',key).select('theme').single());if(pair?.id===key)pair.theme=result.theme}}
  banner.querySelectorAll(':scope > :is(.petite-image-change-v44,.petite-widget-resize)').forEach(el=>el.remove());
@@ -1464,7 +1494,7 @@ function petiteWidgetsRender(host,banner,d,scope){
  function clean(){clearTimeout(timer);cancelAnimationFrame(frame);w.classList.remove('widget-pressing','widget-moving','widget-placeholder');ghost?.remove();ghost=null;drag=null;start=null}
  function lift(){if(!start)return;const r=w.getBoundingClientRect();drag={...start,rect:r,dx:0,dy:0};ghost=w.cloneNode(true);ghost.removeAttribute('id');ghost.querySelectorAll('button').forEach(e=>e.remove());ghost.classList.remove('widget-pressing','widget-moving','widget-placeholder');ghost.classList.add('petite-drag-ghost');ghost.style.cssText+=';position:fixed!important;left:'+r.left+'px!important;top:'+r.top+'px!important;width:'+r.width+'px!important;height:'+r.height+'px!important;margin:0!important;max-width:none!important;max-height:none!important;z-index:2147483000!important;pointer-events:none!important;';ghost.style.backgroundColor=getComputedStyle(w).backgroundColor;document.body.append(ghost);w.classList.remove('widget-pressing');w.classList.add('widget-placeholder');try{w.setPointerCapture(start.id)}catch(_){}}
  w.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;clean();start={x:e.clientX,y:e.clientY,id:e.pointerId};w.classList.add('widget-pressing');timer=setTimeout(lift,450)};
- w.onpointermove=e=>{if(!start||e.pointerId!==start.id)return;if(!drag){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)clean();return}drag.dx=e.clientX-start.x;drag.dy=e.clientY-start.y;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(!ghost||!drag)return;ghost.style.transform='translate3d('+drag.dx+'px,'+drag.dy+'px,0) scale(1.025) rotate(-1deg)';});const rect=host.getBoundingClientRect();const x=(e.clientX-rect.left)/Math.max(1,rect.width);const v=layout[w.dataset.widgetId]||{};v.align=x<.34?'flex-start':x>.66?'flex-end':'center';const rows=targets().sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);let order=-100;for(const el of rows){const b=el.getBoundingClientRect();if(e.clientY>b.top+b.height/2)order=(Number(getComputedStyle(el).order)||0)+1;else break}v.order=order;layout[w.dataset.widgetId]=v;apply(w)};
+ w.onpointermove=e=>{if(!start||e.pointerId!==start.id)return;if(!drag){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>9)clean();return}drag.dx=e.clientX-start.x;drag.dy=e.clientY-start.y;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(!ghost||!drag)return;ghost.style.transform='translate3d('+drag.dx+'px,'+drag.dy+'px,0) scale(1.025) rotate(-1deg)';});const rect=host.getBoundingClientRect();const x=(e.clientX-rect.left)/Math.max(1,rect.width);const v=layout[w.dataset.widgetId]||{};v.align=x<.34?'flex-start':x>.66?'flex-end':'center';const rows=targets().filter(el=>el!==w).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);let order=-100;for(const el of rows){const b=el.getBoundingClientRect();if(e.clientY>b.top+b.height/2)order=(Number(getComputedStyle(el).order)||0)+1;else break}v.order=order;layout[w.dataset.widgetId]=v;apply(w)};
  w.onpointerup=e=>{if(!start)return;if(!drag){clean();return}const g=ghost,from=g?.getBoundingClientRect(),to=w.getBoundingClientRect();if(g&&from&&!reduced&&g.animate){ghost=null;const anim=g.animate([{transform:g.style.transform||'none',opacity:1},{transform:'translate3d('+(to.left-drag.rect.left)+'px,'+(to.top-drag.rect.top)+'px,0) scale(1) rotate(0deg)',opacity:0.85}],{duration:270,easing:'cubic-bezier(.2,.85,.25,1)',fill:'forwards'});anim.onfinish=()=>g.remove();anim.oncancel=()=>g.remove()}clean();if(!reduced&&w.animate)w.animate([{opacity:.45,transform:'scale(.98)'},{opacity:1,transform:'scale(1.012)'},{opacity:1,transform:'scale(1)'}],{duration:320,easing:'ease-out'});persist().catch(err=>msg(err.message||String(err)))};
  w.onpointercancel=clean;w.onlostpointercapture=()=>{if(start)clean()};
 
@@ -1512,6 +1542,21 @@ function petiteWidgetsRender(host,banner,d,scope){
 
  });
 }
+async function changePetitePhotoWidgets(scope,change,removeId){
+ const owner=user?.id,pid=pair?.id;if(!owner||(scope==='pair'&&pair?.owner_id!==owner))return;
+ const root=scope==='home'?(user.user_metadata?.petite_home_decor||{}):(pair.theme?.petiteDecor||{});
+ const next={...root,photoWidgets:change(root.photoWidgets||[])};
+ if(removeId){next.widgetLayout={...root.widgetLayout};delete next.widgetLayout[removeId]}
+ if(scope==='home'){const result=check(await db.auth.updateUser({data:{petite_home_decor:next}}));if(user?.id!==owner)return;user=result.user;setupHomeDecor()}
+ else{const result=check(await db.from('pairs').update({theme:{...pair.theme,petiteDecor:next}}).eq('id',pid).select('theme').single());if(pair?.id!==pid)return;pair.theme=result.theme;setupPairDecor(pair)}
+}
+async function addPetitePhotoWidget(scope){
+ const id='photo-'+crypto.randomUUID();
+ await changePetitePhotoWidgets(scope,items=>[...items,{id,decor:{bannerTextVisible:'off',bannerHeight:180}}]);
+ const host=scope==='home'?$('landing'):$('detail');
+ const box=[...host.querySelectorAll(':scope > .petite-photo-widget')].find(el=>el.dataset.widgetId===id);
+ if(box){box.scrollIntoView({block:'nearest',behavior:'instant'});box.querySelector('.petite-image-change-v44')?.click()}
+}
 function petiteDecorFields(initial,onPreview,scopeFn){
  let d={...petiteDecorDefaults,...initial};const root=node('div','');root.className='petite-decor-fields';const ja=$('lang').value==='ja';
  const field=(key,label,values)=>{const l=node('label',label);let input;if(values){input=document.createElement('select');for(const [v,t] of values){const o=node('option',t);o.value=v;input.append(o)}}else{input=document.createElement('input');input.type='text';input.maxLength=key==='banner'?2048:100;if(key==='banner')input.placeholder='https://...'}input.value=d[key]||(values?values[0][0]:'');if(key==='dday')input.type='date';if(key==='bannerHeight'){input.type='number';input.min=80;input.max=440;input.value=d[key]||180}input.oninput=()=>{d[key]=input.value;onPreview({...d})};l.append(input);root.append(l);if(key==='banner')galleryPicker(input,null,scopeFn,()=>({ratio:frameRatio('banner',Number(d.bannerHeight)||180)}))};
@@ -1523,7 +1568,7 @@ function petiteDecorFields(initial,onPreview,scopeFn){
  field('pattern',ja?'背景模様':'배경 패턴',[['none',ja?'無地':'무지'],['dot',ja?'水玉':'잔도트'],['grid',ja?'格子':'모눈'],['stripe',ja?'縞':'사선']]);
  field('frame',ja?'枠の形':'테두리 모양',[['soft',ja?'丸み':'둥근 모서리'],['square',ja?'四角':'직사각형'],['double',ja?'二重':'이중선'],['none',ja?'枠なし':'테두리 없음']]);
  field('bannerVisible',ja?'バナー表示':'배너 표시',[['on','ON'],['off','OFF']]);field('bannerTextVisible',ja?'文字表示':'배너 글자 표시',[['on','ON'],['off','OFF']]);field('bannerText',ja?'バナー文字':'배너 문구');field('bannerHeight',ja?'高さ (px)':'배너 높이 (px)');field('bannerPosition',ja?'画像位置':'이미지 위치',[['center','중앙 / 中央'],['top','위 / 上'],['bottom','아래 / 下']]);field('ddayName','기념일 이름 / 記念日');field('dday','기준 날짜 / 日付 (YYYY-MM-DD)');field('ddayPosition','디데이 위치 / 位置',[['right','오른쪽 / 右'],['center','가운데 / 中央'],['left','왼쪽 / 左']]);
- const photoPanel=node('div','');photoPanel.className='petite-photo-settings';const add=node('button','＋ 이미지 박스 / 画像');add.type='button';const list=node('div','');function photoList(){list.replaceChildren();(d.photoWidgets||[]).forEach((photo,i)=>{const row=node('div','');const url=document.createElement('input');url.type='url';url.placeholder='https://...';url.value=photo.url||'';const credit=document.createElement('input');credit.placeholder='작가명 · 출처 / 作者';credit.value=photo.credit||'';const fit=document.createElement('select');for(const [v,t] of [['cover','채우기'],['contain','전체 보기']]){const o=node('option',t);o.value=v;fit.append(o)}fit.value=photo.fit||'cover';const del=node('button','삭제');del.type='button';const preview=()=>{photo.url=url.value;photo.credit=credit.value;photo.fit=fit.value;onPreview({...d})};url.onchange=credit.onchange=fit.onchange=preview;del.onclick=()=>{d.photoWidgets.splice(i,1);photoList();onPreview({...d})};row.append(url,credit,fit,del);galleryPicker(url,null,scopeFn,()=>({ratio:frameRatio(photo.id||'photo'+i,Number(photo.height)||180)}));list.append(row)})}add.onclick=()=>{d.photoWidgets=d.photoWidgets||[];if(d.photoWidgets.length>=12)return;d.photoWidgets.push({id:'photo-'+crypto.randomUUID(),url:'',credit:'',fit:'cover'});photoList()};photoPanel.append(add,list);root.append(photoPanel);photoList();
+ const photoPanel=node('div','');photoPanel.className='petite-photo-settings';const add=node('button','＋ 이미지 박스 / 画像');add.type='button';const list=node('div','');function photoList(){list.replaceChildren();(d.photoWidgets||[]).forEach((photo,i)=>{const row=node('div','');const url=document.createElement('input');url.type='url';url.placeholder='https://...';url.value=photo.url||'';const credit=document.createElement('input');credit.placeholder='작가명 · 출처 / 作者';credit.value=photo.credit||'';const fit=document.createElement('select');for(const [v,t] of [['cover','채우기'],['contain','전체 보기']]){const o=node('option',t);o.value=v;fit.append(o)}fit.value=photo.fit||'cover';const del=node('button','삭제');del.type='button';const preview=()=>{photo.url=url.value;photo.credit=credit.value;photo.fit=fit.value;onPreview({...d})};url.onchange=credit.onchange=fit.onchange=preview;del.onclick=()=>{d.photoWidgets.splice(i,1);photoList();onPreview({...d})};row.append(url,credit,fit,del);galleryPicker(url,null,scopeFn,()=>({ratio:frameRatio(photo.id||'photo'+i,Number(photo.height)||180)}));list.append(row)})}add.onclick=()=>{d.photoWidgets=d.photoWidgets||[];d.photoWidgets.push({id:'photo-'+crypto.randomUUID(),url:'',credit:'',fit:'cover'});photoList()};photoPanel.append(add,list);root.append(photoPanel);photoList();
  const reset=node('button','배너 배치 초기화 / リセット');reset.type='button';reset.onclick=()=>{d.widgetLayout={};onPreview({...d})};root.append(reset);
  return {root,field,read:()=>{const k=root.closest('.petite-home-decor')?'home':pair?.id;return {...d,widgetLayout:petiteWidgetDrafts[k]?.layout||d.widgetLayout||{}}}};
 }
@@ -2815,7 +2860,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 </style>
 <link rel="stylesheet" href="./home-widgets.css?v=41">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=35"></script>
+<script src="./home-widgets.js?v=36"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
