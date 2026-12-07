@@ -1503,6 +1503,18 @@ function petiteResizeDimensions(g,x,y){
  const height=g.vertical?clamp(g.height+(y-g.y)*g.vertical,44,600):g.height;
  return {width,height};
 }
+function petiteSnapPhotoDimensions(dim,g){
+ const ratio=g.photoRatio;
+ if(!Number.isFinite(ratio)||ratio<=0)return {...dim,snapped:false};
+ const bx=g.borderX||0,by=g.borderY||0;
+ const targetWidth=(dim.height-by)*ratio+bx,targetHeight=(dim.width-bx)/ratio+by;
+ const tolerance=g.snapped?20:12;
+ const candidates=[];
+ if(g.horizontal&&targetWidth>=g.available*.15&&targetWidth<=g.available&&Math.abs(targetWidth-dim.width)<=tolerance)candidates.push({width:targetWidth,height:dim.height,distance:Math.abs(targetWidth-dim.width)});
+ if(g.vertical&&targetHeight>=44&&targetHeight<=600&&Math.abs(targetHeight-dim.height)<=tolerance)candidates.push({width:dim.width,height:targetHeight,distance:Math.abs(targetHeight-dim.height)});
+ const best=candidates.sort((a,b)=>a.distance-b.distance)[0];
+ return best?{width:best.width,height:best.height,snapped:true}:{...dim,snapped:false};
+}
 function bindPetitePhotoResize(w,host,layout,apply,persist){
  w.petiteResizeCleanup?.();
  const controller=new AbortController(),signal=controller.signal,id=w.dataset.widgetId;
@@ -1514,21 +1526,26 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
   const style=getComputedStyle(host);
   const available=Math.max(1,host.clientWidth-parseFloat(style.paddingLeft||0)-parseFloat(style.paddingRight||0));
   const original=layout[id];
-  gesture={...direction,token,x:point.clientX,y:point.clientY,width:rect.width,height:rect.height,available,original,changed:false};
+  const media=w.querySelector('.banner-media'),frame=media?.parentElement;
+  const photoRatio=frame?.classList.contains('is-cropped')?Number(frame.style.getPropertyValue('--crop-ratio')):media?.naturalWidth/media?.naturalHeight;
+  const borderX=(parseFloat(style.borderLeftWidth)||0)+(parseFloat(style.borderRightWidth)||0);
+  const borderY=(parseFloat(style.borderTopWidth)||0)+(parseFloat(style.borderBottomWidth)||0);
+  gesture={...direction,token,x:point.clientX,y:point.clientY,width:rect.width,height:rect.height,available,original,changed:false,photoRatio,borderX,borderY,snapped:false};
   w.classList.remove('widget-pressing');w.classList.add('widget-moving','petite-resizing-direct');
   return true;
  }
  function move(point){
   const g=gesture;if(!g)return;
   if(Math.hypot((point.clientX-g.x)*g.horizontal,(point.clientY-g.y)*g.vertical)<2&&!g.changed)return;
-  const dim=petiteResizeDimensions(g,point.clientX,point.clientY),next={...g.original};
+  const raw=petiteResizeDimensions(g,point.clientX,point.clientY),dim=petiteSnapPhotoDimensions(raw,g),next={...g.original};
+  g.snapped=dim.snapped;w.classList.toggle('petite-photo-snapped',dim.snapped);
   if(g.horizontal)next.width=dim.width/g.available*100;
   if(g.vertical)next.height=dim.height;
   g.changed=true;layout[id]=next;apply(w);
  }
  function finish(commit){
   const g=gesture;if(!g)return;gesture=null;
-  w.classList.remove('widget-moving','petite-resizing-direct');
+  w.classList.remove('widget-moving','petite-resizing-direct','petite-photo-snapped');
   if(!g.changed)return;
   if(commit)persist().catch(err=>msg(err.message||String(err)));
   else{if(g.original)layout[id]=g.original;else delete layout[id];apply(w)}
@@ -3033,4 +3050,6 @@ body #app :is(#landing,#detail)>.petite-hero-v35>.petite-widget-resize{display:n
 </style><style id="petite-independent-layout-v45">
 body #app #landing:not([hidden]),body #app #detail:not([hidden]):not(.story-focus){display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important}
 body #app :is(#landing,#detail)>.petite-widget-v39:not([hidden]){flex:0 0 auto!important;width:var(--widget-width,100%)!important;align-self:var(--widget-align,center)!important;max-height:none!important;min-height:0!important;box-sizing:border-box!important}
+</style><style id="petite-photo-ratio-snap-v46">
+body #app :is(#landing,#detail)>.petite-photo-snapped{outline:1px solid var(--ui-accent,#b58fa7)!important;outline-offset:-1px!important}
 </style>
