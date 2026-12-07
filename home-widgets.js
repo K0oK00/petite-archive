@@ -942,10 +942,15 @@
 
     // Prefer a free spot in the direction of travel, then the closest available spot.
     function findFreeSpot(x, y, w, h, maxX, boxes, direction) {
-      const gap = 2;
+      const gap = 4;
       const clear = (left, top) => boxes.every(box =>
         left >= box.x + box.w + gap || left + w + gap <= box.x ||
         top >= box.y + box.h + gap || top + h + gap <= box.y);
+      const verticalSnap=boxes.flatMap(box=>{
+        if(x>=box.x+box.w||x+w<=box.x)return [];
+        return [box.y+box.h+gap,box.y-h-gap];
+      }).filter(top=>top>=0&&Math.abs(top-y)<=12&&clear(x,top)).sort((a,b)=>Math.abs(a-y)-Math.abs(b-y))[0];
+      if(verticalSnap!==undefined)return [x,verticalSnap];
       if (clear(x, y)) return [x, y];
       const columns = [...new Set([x, 0, maxX, ...boxes.flatMap(box => [box.x - w - gap, box.x + box.w + gap])])]
         .filter(column => column >= 0 && column <= maxX);
@@ -1020,7 +1025,7 @@
         const box=dockGeometry&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)?window.petiteBannerDockRect?.(dockGeometry,dock,cap(size(id).width,minimumWidth,100)*width/100):null;
         if(box){
           frame.dataset.bannerDocked=dock.side;
-          frame.dataset.bannerDockY=String(dock.y);
+          frame.dataset.bannerDockY=String(box.top-dockGeometry.rect.top);
           if(preview?.id===id)frame.dataset.bannerDockPreview='1';else delete frame.dataset.bannerDockPreview;
           frame.style.setProperty('--banner-dock-width',box.width+'px');
           const x=box.left-deckBounds.left-deck.clientLeft;

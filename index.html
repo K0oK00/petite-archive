@@ -1590,7 +1590,7 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
   return width>0&&rect.width>0&&rect.height>0?{banner,rect,outer,left,width}:null;
  };
  window.petiteBannerSideRect=(g,side,requestedWidth)=>{
-  const gap=4,lo=side==='left'?g.left:g.rect.right+gap,hi=side==='left'?g.rect.left-gap:g.left+g.width;
+  const gap=4,lo=side==='right'?g.rect.right+gap:g.left,hi=side==='left'?g.rect.left-gap:g.left+g.width;
   const available=hi-lo;
   if(available<Math.min(72,g.width*.15))return null;
   return {lo,hi,width:Math.min(requestedWidth,available)};
@@ -1598,26 +1598,28 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
  window.petiteBannerDockRect=(g,dock,requestedWidth)=>{
   const side=window.petiteBannerSideRect(g,dock.side,requestedWidth);
   if(!side)return null;
-  return {left:Math.max(side.lo,Math.min(side.hi-side.width,g.left+dock.x*g.width)),top:g.rect.top+Math.max(0,dock.y),width:side.width};
+  return {left:Math.max(side.lo,Math.min(side.hi-side.width,g.left+dock.x*g.width)),top:g.rect.top+(dock.side==='bottom'?g.rect.height+4:0)+Math.max(0,dock.y),width:side.width};
  };
  window.petiteBannerDockDrop=(host,widget,point,dragged)=>{
   const g=window.petiteBannerDockGeometry(host);
   if(!g||widget===g.banner)return {near:false};
   const {rect,left,width}=g,gap=4,right=left+width;
-  if(dragged.bottom!==undefined?dragged.bottom<rect.top-20||dragged.top>rect.bottom+20:dragged.top+dragged.height<rect.top-20||dragged.top>rect.bottom+20)return {near:false};
   if(point.clientX<left-20||point.clientX>right+20)return {near:false};
+  const occupied=[...host.querySelectorAll('[data-banner-docked]')].filter(el=>el!==widget&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
+  const under=[rect,...occupied].filter(b=>dragged.top>=b.bottom-20&&dragged.top<=b.bottom+24&&dragged.left<b.right&&dragged.left+dragged.width>b.left).sort((a,b)=>Math.abs(dragged.top-a.bottom)-Math.abs(dragged.top-b.bottom))[0];
   const middle=rect.left+rect.width/2;
-  const side=point.clientX<=rect.left+16&&point.clientX<middle?'left':point.clientX>=rect.right-16&&point.clientX>middle?'right':null;
+  const side=under?'bottom':(dragged.top+dragged.height>=rect.top-20&&dragged.top<=rect.bottom+20?(point.clientX<=rect.left+16&&point.clientX<middle?'left':point.clientX>=rect.right-16&&point.clientX>middle?'right':null):null);
   if(!side)return {near:false};
   const space=window.petiteBannerSideRect(g,side,dragged.width);
   if(!space)return {near:true};
   const {lo,hi,width:w}=space,h=dragged.height;
-  const y=Math.max(0,Math.min(Math.max(0,rect.height-24),dragged.top-rect.top));
-  const occupied=[...host.querySelectorAll('[data-banner-docked]')].filter(el=>el!==widget&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
-  const clear=(x,offset)=>occupied.every(b=>x+w+gap<=b.left+.5||x>=b.right+gap-.5||rect.top+offset+h+gap<=b.top+.5||rect.top+offset>=b.bottom+gap-.5);
+  const base=side==='bottom'?rect.bottom+gap:rect.top;
+  const y=side==='bottom'?Math.max(0,under.bottom+gap-base):Math.max(0,Math.min(Math.max(0,rect.height-24),dragged.top-rect.top));
+  const obstacles=side==='bottom'?[rect,...occupied]:occupied;
+  const clear=(x,offset)=>obstacles.every(b=>x+w+gap<=b.left+.5||x>=b.right+gap-.5||base+offset+h+gap<=b.top+.5||base+offset>=b.bottom+gap-.5);
   const wanted=Math.max(lo,Math.min(hi-w,dragged.left));
-  const xs=[wanted,lo,hi-w,...occupied.flatMap(b=>[b.left-w-gap,b.right+gap])].filter(x=>x>=lo-.5&&x<=hi-w+.5);
-  const ys=[y,0,...occupied.map(b=>b.bottom-rect.top+gap)].filter(v=>v>=0);
+  const xs=[wanted,lo,hi-w,...obstacles.flatMap(b=>[b.left-w-gap,b.right+gap])].filter(x=>x>=lo-.5&&x<=hi-w+.5);
+  const ys=[y,...(side==='bottom'?[]:[0]),...obstacles.map(b=>b.bottom-base+gap)].filter(v=>v>=0&&(side!=='bottom'||v>=y));
   const candidates=ys.flatMap(offset=>xs.filter(x=>clear(x,offset)).map(x=>({x,offset,score:Math.hypot(x-wanted,offset-y)}))).sort((a,b)=>a.score-b.score);
   if(!candidates.length)return {near:true};
   return {near:true,dock:{side,x:(candidates[0].x-left)/width,y:candidates[0].offset}};
@@ -1657,7 +1659,7 @@ function petiteWidgetsRender(host,banner,d,scope){
    const v=layout[w.dataset.widgetId]||{},dock=w===banner?null:v.bannerDock;
    const box=g&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)?window.petiteBannerDockRect(g,dock,Math.max(15,Math.min(100,Number(v.width)||100))*g.width/100):null;
    if(box){
-    w.dataset.bannerDocked=dock.side;w.dataset.bannerDockY=String(dock.y);
+    w.dataset.bannerDocked=dock.side;w.dataset.bannerDockY=String(box.top-g.rect.top);
     w.style.setProperty('--banner-dock-left',(box.left-g.outer.left-host.clientLeft)+'px');
     w.style.setProperty('--banner-dock-top',(box.top-g.outer.top-host.clientTop)+'px');
     w.style.setProperty('width',box.width+'px','important');
@@ -3055,7 +3057,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 </style>
 <link rel="stylesheet" href="./home-widgets.css?v=41">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=47"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=48"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
