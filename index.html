@@ -942,6 +942,7 @@ function renderArchiveHomeWidgets(rows, pairPage=null){
   }
   showEvents(monthEvents);
   calendarContent.append(calendarArt,calendarPhoto,head,grid,detail);
+  calendar.petiteCalendarOrder?.();
   if(focus)(focus<0?previous:next).focus();
  }
  drawCalendar();return calendar;
@@ -1606,7 +1607,7 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
   const {rect,left,width}=g,gap=4,right=left+width;
   if(point.clientX<left-20||point.clientX>right+20)return {near:false};
   const occupied=[...host.querySelectorAll('[data-banner-docked]')].filter(el=>el!==widget&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
-  const under=[rect,...occupied].filter(b=>dragged.top>=b.bottom-20&&dragged.top<=b.bottom+24&&dragged.left<b.right&&dragged.left+dragged.width>b.left).sort((a,b)=>Math.abs(dragged.top-a.bottom)-Math.abs(dragged.top-b.bottom))[0];
+  const under=[rect,...occupied].filter(b=>(dragged.top>=b.bottom-24&&dragged.top<=b.bottom+32||point.clientY>=b.bottom&&point.clientY<=b.bottom+24)&&dragged.left<b.right&&dragged.left+dragged.width>b.left).sort((a,b)=>Math.abs(dragged.top-a.bottom)-Math.abs(dragged.top-b.bottom))[0];
   const middle=rect.left+rect.width/2;
   const side=under?'bottom':(dragged.top+dragged.height>=rect.top-20&&dragged.top<=rect.bottom+20?(point.clientX<=rect.left+16&&point.clientX<middle?'left':point.clientX>=rect.right-16&&point.clientX>middle?'right':null):null);
   if(!side)return {near:false};
@@ -3055,9 +3056,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=41">
+<link rel="stylesheet" href="./home-widgets.css?v=42">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=48"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=49"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
