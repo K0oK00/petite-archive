@@ -187,7 +187,7 @@
       return item;
     };
     const key = 'petite-home-widgets-v1:' + account + ':' + scope;
-    const ids = ['calendar', 'recent', 'memo', 'favorites', 'anniversary', 'random','clock','today','countdown','yearProgress','quote'];
+    const ids = ['calendar', 'recent', 'memo', 'favorites', 'anniversary', 'random','clock','today','countdown','yearProgress','quote','weather'];
     const titles = {
       calendar: t('달력', 'カレンダー'),
       recent: t('최근 추가한 페어', '最近追加したペア'),
@@ -195,7 +195,7 @@
       favorites: t('즐겨찾기', 'お気に入り'),
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア'),
-      clock:t('디지털 시계','デジタル時計'),today:t('오늘 날짜','今日の日付'),countdown:t('디데이','カウントダウン'),yearProgress:t('올해의 진행률','今年の進捗'),quote:t('문구·한마디','ひとこと')
+      clock:t('디지털 시계','デジタル時計'),today:t('오늘 날짜','今日の日付'),countdown:t('디데이','カウントダウン'),yearProgress:t('올해의 진행률','今年の進捗'),quote:t('문구·한마디','ひとこと'),weather:t('날씨','天気')
     };
     const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{}, widgetMedia:{}, customWidgetFonts:[] };
     let state = { ...defaults };
@@ -219,11 +219,57 @@
       }
     }
 
-    const liveTypes=['clock','today','countdown','yearProgress','quote'];
+    const liveTypes=['clock','today','countdown','yearProgress','quote','weather'];
+    const clockFaces=[['mono','모노','等幅'],['soft','기본','標準'],['round','말랑','丸文字'],['segment','레트로 LCD','レトロLCD'],['led','LED','LED'],['matrix','도트 매트릭스','ドット'],['flip','플립 카드','フリップ'],['thin','슬림','スリム'],['bold','볼드','太字'],['stack','세로 스택','縦型'],['hand','손글씨','手書き']];
+    const segmentMap=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+    const matrixMap=['01110/10001/10011/10101/11001/10001/01110','00100/01100/00100/00100/00100/00100/01110','01110/10001/00001/00010/00100/01000/11111','11110/00001/00001/01110/00001/00001/11110','00010/00110/01010/10010/11111/00010/00010','11111/10000/10000/11110/00001/00001/11110','01110/10000/10000/11110/10001/10001/01110','11111/00001/00010/00100/01000/01000/01000','01110/10001/10001/01110/10001/10001/01110','01110/10001/10001/01111/00001/00001/01110'];
+    function clockArtwork(value,time,face,config={}){
+      const sig=[time,face,config.ghost!==false,config.colonBlink===true].join('|');
+      if(value.dataset.clockSignature===sig)return;
+      value.dataset.clockSignature=sig;value.setAttribute('aria-label',time);value.replaceChildren();
+      if(!['segment','led','matrix','flip','stack'].includes(face)){value.textContent=time;return}
+      if(face==='stack'){for(const part of time.split(':'))value.append(el('span',part,'petite-clock-stack-part'));return}
+      if(face==='flip'){for(const ch of time){value.append(el('span',ch,ch===':'?'petite-clock-colon':'petite-clock-tile'))}return}
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+      const isDots=face==='matrix',digitW=isDots?26:32,colonW=12,H=isDots?36:56;
+      let x=0;
+      function shape(tag,attrs,on){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);n.setAttribute('fill','currentColor');n.setAttribute('opacity',on?'1':config.ghost===false?'0':'.10');svg.append(n)}
+      const polys={a:'7,2 25,2 28,5 25,8 7,8 4,5',b:'26,9 29,6 32,9 32,24 29,27 26,24',c:'26,32 29,29 32,32 32,47 29,50 26,47',d:'7,48 25,48 28,51 25,54 7,54 4,51',e:'0,32 3,29 6,32 6,47 3,50 0,47',f:'0,9 3,6 6,9 6,24 3,27 0,24',g:'7,25 25,25 28,28 25,31 7,31 4,28'};
+      for(const ch of time){
+       if(ch===':'){for(const yy of [H*.36,H*.66])shape('circle',{cx:x+colonW/2,cy:yy,r:2.1},true);x+=colonW;continue}
+       if(!/^\d$/.test(ch))continue;
+       if(isDots){matrixMap[Number(ch)].split('/').forEach((row,y)=>[...row].forEach((bit,j)=>shape('circle',{cx:x+2+j*5,cy:3+y*5,r:1.9},bit==='1')))}
+       else for(const [k,points] of Object.entries(polys))shape('polygon',{points:points.split(' ').map(p=>{const [px,py]=p.split(',').map(Number);return (px+x)+','+py}).join(' ')},segmentMap[Number(ch)].includes(k));
+       x+=digitW+5;
+      }
+      svg.setAttribute('viewBox','0 0 '+Math.max(1,x-5)+' '+H);svg.setAttribute('aria-hidden','true');svg.classList.add('petite-clock-vector');value.append(svg);
+    }
+    const weatherCache=window.petiteWeatherCache||(window.petiteWeatherCache=new Map());
+    function weatherDescription(code,day){
+      const c=Number(code);
+      if(c===0)return [day?'☀':'☾',t('맑음','晴れ')];
+      if(c===1||c===2)return ['⛅',t('구름 조금','晴れ時々曇り')];
+      if(c===3)return ['☁',t('흐림','曇り')];
+      if(c===45||c===48)return ['≋',t('안개','霧')];
+      if(c>=71&&c<=77||c===85||c===86)return ['❄',t('눈','雪')];
+      if(c>=95)return ['ϟ',t('뇌우','雷雨')];
+      if(c>=51&&c<=82)return ['☂',t('비','雨')];
+      return ['—',t('날씨 정보 없음','天気情報なし')];
+    }
+    function requestWeather(place){
+      const k=place.latitude.toFixed(3)+','+place.longitude.toFixed(3),now=Date.now();
+      let entry=weatherCache.get(k);
+      if(entry&&(entry.pending||now-entry.at<600000))return entry;
+      entry={at:now,pending:true,data:entry?.data||null};weatherCache.set(k,entry);
+      const q=new URLSearchParams({latitude:String(place.latitude),longitude:String(place.longitude),current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',daily:'temperature_2m_max,temperature_2m_min',timezone:'auto',forecast_days:'1'});
+      fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error('weather');return r.json()}).then(d=>{if(!Number.isFinite(d.current?.temperature_2m))throw Error('weather');entry.data=d;entry.error=false}).catch(()=>{entry.error=true}).finally(()=>{entry.pending=false;entry.at=Date.now();if(wrap.isConnected)for(const id of state.visible)if(typeOf(id)==='weather')paintLive(id)});
+      return entry;
+    }
     function makeLive(type){
       const card=el('section','','archive-home-widget widget-live-card');
       card.dataset.liveType=type;
       card.append(el('h3',titles[type]),el('div','','widget-live-value'),el('p','','widget-live-caption'));
+      if(type==='weather'){const credit=el('a','Open-Meteo','petite-weather-credit');credit.href='https://open-meteo.com/';credit.target='_blank';credit.rel='noopener noreferrer';card.append(credit)}
       if(type==='yearProgress'){const track=el('div','','widget-live-track');track.append(el('span'));card.append(track)}
       return card;
     }
@@ -244,7 +290,14 @@
         const h=now.getHours(),pad=n=>String(n).padStart(2,'0');
         main=pad(config.hour12?(h%12||12):h)+':'+pad(now.getMinutes())+(config.seconds===false?'':':'+pad(now.getSeconds()));
         sub=[config.hour12?(h<12?'AM':'PM'):'',config.date===false?'':new Intl.DateTimeFormat(locale,{month:'long',day:'numeric',weekday:'short'}).format(now)].filter(Boolean).join(' · ');
-        card.dataset.clockFont=config.font||'mono';
+        card.dataset.clockFont=config.font||'mono';card.dataset.clockBlink=String(config.colonBlink===true);
+      }else if(type==='weather'){
+        const place=config.place;
+        if(!place||!Number.isFinite(place.latitude)||!Number.isFinite(place.longitude)){main='—°';sub=t('도시를 설정해 줘','都市を設定してください')}
+        else{const entry=requestWeather(place),d=entry.data;
+          if(d){const w=d.current,[symbol,label]=weatherDescription(w.weather_code,w.is_day);main=symbol+' '+Math.round(w.temperature_2m)+'°';sub=[place.name,label,config.highLow===false||!Number.isFinite(d.daily?.temperature_2m_max?.[0])||!Number.isFinite(d.daily?.temperature_2m_min?.[0])?'':'↑'+Math.round(d.daily.temperature_2m_max[0])+'°  ↓'+Math.round(d.daily.temperature_2m_min[0])+'°',config.humidity&&Number.isFinite(w.relative_humidity_2m)?t('습도 ','湿度 ')+w.relative_humidity_2m+'%':'',entry.error?t('갱신 실패','更新失敗'):''].filter(Boolean).join(' · ')}
+          else{main='—°';sub=place.name+' · '+(entry.error?t('날씨를 불러오지 못했어','取得できませんでした'):t('불러오는 중','読込中'))}
+        }
       }else if(type==='today'){
         main=new Intl.DateTimeFormat(locale,{month:'long',day:'numeric'}).format(now);
         sub=new Intl.DateTimeFormat(locale,{year:'numeric',weekday:'long'}).format(now);
@@ -264,7 +317,7 @@
         main=config.text??t('좋아하는 문장을 적어 봐.','好きな言葉を書いてみよう。');sub=config.caption||'';
         card.dataset.quoteAlign=config.align||'center';
       }
-      if(value.textContent!==main)value.textContent=main;
+      if(type==='clock')clockArtwork(value,main,config.font||'mono',config);else if(value.textContent!==main)value.textContent=main;
       if(caption.textContent!==sub)caption.textContent=sub;
       caption.hidden=!sub;
     }
@@ -1623,8 +1676,21 @@
             toggle(t('초 표시','秒を表示'),'seconds',cfg.seconds!==false);
             toggle(t('12시간제','12時間制'),'hour12',cfg.hour12===true);
             toggle(t('날짜 표시','日付を表示'),'date',cfg.date!==false);
-            textPage.append(choice(t('시계 글씨체','時計の文字'),[['mono',t('디지털','デジタル')],['soft',t('기본','標準')],['round',t('둥근 숫자','丸い数字')]],cfg.font||'mono',font=>changeContent({font})));
+            {const gallery=el('div','','petite-clock-gallery');for(const [face,ko,jp] of clockFaces){const sample=el('div','','petite-clock-face-sample');sample.dataset.clockFont=face;const digits=el('div','','widget-live-value');clockArtwork(digits,'12:34',face);sample.append(digits);const b=button('',()=>{changeContent({font:face});for(const x of gallery.children)x.setAttribute('aria-pressed',String(x===b))});b.setAttribute('aria-pressed',String((cfg.font||'mono')===face));b.append(sample,el('span',t(ko,jp)));gallery.append(b)}textPage.append(el('h4',t('시계 스타일','時計のスタイル')),gallery);toggle(t('꺼진 숫자 잔상','消灯セグメント'),'ghost',cfg.ghost!==false);}
+            
             break;
+          case 'weather':{
+            const row=el('label',t('도시 검색','都市検索')),input=el('input');input.type='search';input.placeholder=t('예: 서울, 부산, Tokyo','例: 東京、ソウル');input.value=cfg.place?.name||'';row.append(input);
+            const results=el('div','','petite-weather-results'),notice=el('p','','widget-status');
+            let searchRevision=0;
+            const search=button(t('도시 찾기','都市を検索'),async()=>{const name=input.value.trim();if(name.length<2)return;const rev=++searchRevision;search.disabled=true;notice.textContent=t('검색 중…','検索中…');results.replaceChildren();
+              try{const q=new URLSearchParams({name,count:'8',language:ja?'ja':'ko',format:'json'});const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?'+q,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('search');const data=await r.json();if(rev!==searchRevision)return;notice.textContent=(data.results||[]).length?'':t('검색 결과가 없어. 영문 도시명도 시도해 봐.','検索結果がありません。英語名も試してください。');
+               for(const p of data.results||[]){if(!Number.isFinite(p.latitude)||!Number.isFinite(p.longitude))continue;const label=[p.name,p.admin1,p.country].filter(Boolean).join(' · ');results.append(button(label,()=>{changeContent({place:{name:p.name,latitude:p.latitude,longitude:p.longitude}});input.value=p.name;results.replaceChildren();notice.textContent=t('설정 완료','設定完了')}))}
+              }catch{notice.textContent=t('도시 검색을 불러오지 못했어.','検索に失敗しました。')}finally{search.disabled=false}
+            });
+            textPage.append(row,search,notice,results,el('small',t('날씨: Open-Meteo · 도시를 직접 선택하며 GPS를 사용하지 않아.','天気: Open-Meteo · GPSは使用しません。')));
+            toggle(t('최고·최저 기온','最高・最低気温'),'highLow',cfg.highLow!==false);toggle(t('습도 표시','湿度'),'humidity',cfg.humidity===true);break;
+          }
           case 'countdown':field(t('기준 날짜','基準日'),'target','date');field(t('설명','説明'),'caption');break;
           case 'quote':field(t('문구','文章'),'text','textarea');field(t('작은 설명','小さな説明'),'caption');textPage.append(choice(t('글자 정렬','文字揃え'),[['left',t('왼쪽','左')],['center',t('가운데','中央')],['right',t('오른쪽','右')]],cfg.align||'center',align=>changeContent({align})));break;
         }

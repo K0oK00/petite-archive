@@ -909,3 +909,37 @@ body #app :is(.petite-fx-grid,.petite-motion-choices) button[aria-pressed=true]{
 .petite-fx-swatch svg{width:100%;height:100%}
 .petite-motion-demo{display:block;width:26px;height:18px;border:1px solid var(--ui-accent);border-radius:5px;background:color-mix(in srgb,var(--ui-accent) 13%,transparent);animation-duration:3.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;--petite-motion-distance:3px;--petite-motion-angle:5deg;--petite-motion-scale:1.1}
 .petite-motion-demo[data-demo-motion=off]{animation:none}
+
+/* Clock faces: actual segmented and dot-matrix vector numerals, not an external font approximation. */
+.petite-clock-vector{display:block;width:100%;height:auto;max-height:94px;overflow:visible}
+[data-clock-font=led] .petite-clock-vector{filter:drop-shadow(0 0 2px currentColor)}
+[data-clock-font=segment] .petite-clock-vector{filter:none}
+[data-clock-font=thin] .widget-live-value{font-family:"Outfit",system-ui,sans-serif!important;font-weight:300!important;letter-spacing:.02em}
+[data-clock-font=bold] .widget-live-value{font-family:"Outfit",system-ui,sans-serif!important;font-weight:800!important}
+[data-clock-font=hand] .widget-live-value{font-family:"Gaegu","Nanum Pen Script",cursive!important}
+[data-clock-font=flip] .widget-live-value{display:flex;justify-content:center;gap:2px;align-items:center;font-size:clamp(12px,11cqi,52px)}
+.petite-clock-tile{position:relative;display:inline-block;line-height:1.3;padding:0 .09em;border-radius:.12em;background:color-mix(in srgb,var(--widget-accent,var(--ui-accent)) 15%,var(--widget-background,var(--ui-surface,#fff)));box-shadow:0 1px 2px #0001}
+.petite-clock-tile::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:color-mix(in srgb,currentColor 16%,transparent)}
+[data-clock-font=stack] .widget-live-value{display:flex;flex-direction:column;line-height:.95;gap:2px;font-family:"Outfit",sans-serif;font-size:clamp(14px,17cqi,65px)}
+.petite-clock-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+body #app .petite-clock-gallery button{min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 5px;font-size:.78rem!important}
+body #app .petite-clock-gallery button[aria-pressed=true]{border-color:var(--ui-accent)!important;background:color-mix(in srgb,var(--ui-accent) 12%,var(--panel-surface))!important}
+.petite-clock-face-sample{display:flex;align-items:center;justify-content:center;height:44px;width:100%;max-width:114px;container-type:inline-size}
+.petite-clock-face-sample .widget-live-value{font-size:24px;line-height:1;color:var(--ui-ink);width:100%}
+.petite-clock-face-sample .petite-clock-vector{max-height:38px}
+.petite-clock-face-sample[data-clock-font=stack] .widget-live-value{font-size:17px}
+.petite-clock-face-sample[data-clock-font=flip] .widget-live-value{font-size:21px}
+.petite-weather-results{display:flex;flex-direction:column;gap:5px}
+.petite-weather-results button{text-align:left!important;white-space:normal!important}
+[data-live-type=weather] .widget-live-value{font-size:clamp(16px,12cqi,54px);font-variant-numeric:tabular-nums}
+[data-live-type=weather] .widget-live-caption{white-space:normal;overflow-wrap:anywhere}
+.petite-extra-effect[data-effect=aurora]{background-image:linear-gradient(130deg,transparent 12%,color-mix(in srgb,var(--effect-color) 32%,transparent),color-mix(in srgb,var(--effect-color-2) 30%,transparent),color-mix(in srgb,var(--effect-color-3) 24%,transparent),transparent 85%)}
+.petite-extra-effect[data-effect=mist]::before,.petite-extra-effect[data-effect=mist]::after{background:radial-gradient(ellipse at 25% 50%,color-mix(in srgb,var(--effect-color) 45%,transparent),transparent 57%),radial-gradient(ellipse at 70% 60%,color-mix(in srgb,var(--effect-color-2) 35%,transparent),transparent 62%),radial-gradient(ellipse at 49% 75%,color-mix(in srgb,var(--effect-color-3) 25%,transparent),transparent 65%)}
+.petite-extra-effect[data-effect=shimmer]{background-image:linear-gradient(110deg,transparent 35%,color-mix(in srgb,var(--effect-color) 36%,transparent) 45%,color-mix(in srgb,var(--effect-color-2) 48%,transparent) 50%,color-mix(in srgb,var(--effect-color-3) 28%,transparent) 55%,transparent 65%)}
+.petite-extra-effect[data-effect=glow]{box-shadow:inset 0 3px 9px var(--effect-color),inset 0 -3px 9px var(--effect-color-2),inset 3px 0 9px var(--effect-color-3)}
+
+.widget-live-card[data-live-type=clock][data-clock-font=stack] .widget-live-value{font-size:clamp(14px,17cqi,65px);line-height:.95;letter-spacing:0}
+.widget-live-card[data-live-type=clock][data-clock-font=flip] .widget-live-value{font-size:clamp(12px,10cqi,52px)}
+.petite-weather-credit{align-self:center;font-size:9px!important;color:var(--widget-text,var(--ui-muted));opacity:.65;text-decoration:none}
+.petite-clock-face-sample[data-clock-font=round] .widget-live-value{font-family:ui-rounded,'Arial Rounded MT Bold',sans-serif}
+.petite-clock-face-sample[data-clock-font=mono] .widget-live-value{font-family:ui-monospace,monospace}

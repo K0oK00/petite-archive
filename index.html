@@ -1067,7 +1067,8 @@ function petiteAnimationOptions(raw){
  const n=(v,lo,hi,d)=>Number.isFinite(Number(v))?Math.max(lo,Math.min(hi,Number(v))):d;
  const effects=[...new Set((Array.isArray(raw?.effects)?raw.effects:[]).filter(k=>Object.hasOwn(petiteExtraEffects,k)))];
  const colors=(Array.isArray(raw?.colors)?raw.colors:[]).filter(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)).slice(0,12);
- return {enabled:raw?.enabled!==false,effects,colors,size:n(raw?.size,50,220,100),speed:n(raw?.speed,25,200,100),density:n(raw?.density,25,150,70),opacity:n(raw?.opacity,10,100,75)};
+ const palettes={};for(const k of Object.keys(petiteExtraEffects)){const p=raw?.palettes?.[k];if(Array.isArray(p)){const valid=p.filter(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)).slice(0,12);if(valid.length)palettes[k]=valid}}
+ return {enabled:raw?.enabled!==false,effects,colors,palettes,size:n(raw?.size,50,220,100),speed:n(raw?.speed,25,200,100),density:n(raw?.density,25,150,70),opacity:n(raw?.opacity,10,100,75)};
 }
 window.paintPetiteAnimations=(card,raw)=>{
  if(!card)return;
@@ -1081,8 +1082,8 @@ window.paintPetiteAnimations=(card,raw)=>{
  const budget=72,perType=Math.max(1,Math.floor(budget/Math.max(1,particleTypes.length)));
  config.effects.forEach((key,ordinal)=>{
   const preset=petiteExtraEffects[key],layer=node('span','');layer.className='banner-particles petite-extra-effect';layer.dataset.effect=key;
-  const colors=config.colors.length?config.colors:[preset.color];
-  layer.style.setProperty('--effect-size',String(config.size/100));layer.style.setProperty('--effect-color',colors[0]);
+  const colors=config.palettes[key]?.length?config.palettes[key]:config.colors.length?config.colors:[preset.color];
+  layer.style.setProperty('--effect-size',String(config.size/100));layer.style.setProperty('--effect-color',colors[0]);layer.style.setProperty('--effect-color-2',colors[1]||colors[0]);layer.style.setProperty('--effect-color-3',colors[2]||colors[0]);
   layer.style.setProperty('--fx-duration',preset.speed*100/config.speed+'s');
   const count=preset.surface?1:Math.min(perType,Math.max(1,Math.round(preset.count*config.density/100)));
   for(let i=0;i<count;i++){
@@ -1168,13 +1169,20 @@ window.petiteAnimationPanel=(raw,change,ja=false)=>{
   const keys=Object.keys(petiteExtraEffects).sort(()=>Math.random()-.5);update({effects:keys.slice(0,3),enabled:true});toggle.checked=true;choices();
  }));panel.append(actions);
  const colors=node('div','');colors.className='banner-effect-swatches';
+ const colorTarget=document.createElement('select');
+ for(const [key,label] of [['all',tr('전체 공통 색','共通色')],...Object.entries(petiteExtraEffects).map(([key,preset])=>[key,tr(...preset.label)])]){const option=node('option',label);option.value=key;colorTarget.append(option)}
+ const colorRow=node('label',tr('색을 바꿀 효과','配色する効果'));colorRow.append(colorTarget);
+ function current(){return colorTarget.value==='all'?cfg.colors:(cfg.palettes[colorTarget.value]||[])}
+ function setColors(next){if(colorTarget.value==='all')update({colors:next});else update({palettes:{...cfg.palettes,[colorTarget.value]:next}})}
  function renderColors(){
   colors.replaceChildren();
-  cfg.colors.forEach((color,i)=>{const wrap=node('span',''),picker=document.createElement('input');picker.type='color';picker.value=color;picker.oninput=()=>update({colors:cfg.colors.map((c,j)=>j===i?picker.value:c)});wrap.append(picker,button('×',()=>{update({colors:cfg.colors.filter((_,j)=>j!==i)});renderColors()}));colors.append(wrap)});
+  current().forEach((color,i)=>{const wrap=node('span',''),picker=document.createElement('input');picker.type='color';picker.value=color;picker.oninput=()=>setColors(current().map((c,j)=>j===i?picker.value:c));wrap.append(picker,button('×',()=>{setColors(current().filter((_,j)=>j!==i));renderColors()}));colors.append(wrap)});
  }
+ colorTarget.onchange=renderColors;
  renderColors();const colorActions=node('div','');colorActions.className='widget-calendar-photo-actions';
- colorActions.append(button(tr('＋ 효과 색 추가','＋ 色を追加'),()=>{update({colors:[...cfg.colors,'#f5b5d7']});renderColors()}),button(tr('색 랜덤','ランダム配色'),()=>{update({colors:Array.from({length:Math.max(3,cfg.colors.length)},()=> '#'+Math.floor(Math.random()*16777216).toString(16).padStart(6,'0'))});renderColors()}),button(tr('기본 색','標準色'),()=>{update({colors:[]});renderColors()}));
- panel.append(node('span',tr('효과 색상 (비워두면 효과별 기본 색)','効果の色（未設定は標準色）')),colors,colorActions);
+ const harmonious=[['#f4a6c1','#ffdce6','#fff4d6'],['#b6b7eb','#dcd0fa','#f5d7e8'],['#a9d9cb','#d7f0df','#fff4b7'],['#b5d9f2','#e3efff','#fbd8e3'],['#e5b394','#f5d7ad','#fff0d2'],['#bfc3ce','#e8e4e7','#f4c5d5']];
+ colorActions.append(button(tr('＋ 색 추가','＋ 色を追加'),()=>{setColors([...current(),petiteExtraEffects[colorTarget.value]?.color||'#f5b5d7']);renderColors()}),button(tr('색 랜덤','ランダム配色'),()=>{setColors(harmonious[Math.floor(Math.random()*harmonious.length)]);renderColors()}),button(tr('기본 색','標準色'),()=>{setColors([]);renderColors()}));
+ panel.append(node('h4',tr('효과별 색상','効果別の色')),colorRow,node('small',tr('개별 색을 정하면 공통 색보다 우선 적용돼.','個別の色が共通色より優先されます。')),colors,colorActions);
  for(const [key,label,min,max,step] of [['size',tr('크기','サイズ'),50,220,5],['speed',tr('속도','速度'),25,200,5],['density',tr('개수','密度'),25,150,5],['opacity',tr('투명도','透明度'),10,100,5]]){
   const row=node('label',label),input=document.createElement('input'),value=node('output',cfg[key]+'%');Object.assign(input,{type:'range',min,max,step,value:cfg[key]});
   input.oninput=()=>{value.textContent=input.value+'%';update({[key]:Number(input.value)})};row.append(input,value);panel.append(row);
@@ -3213,9 +3221,9 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=49">
+<link rel="stylesheet" href="./home-widgets.css?v=50">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=56"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=57"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
