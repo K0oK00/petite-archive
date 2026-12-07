@@ -839,17 +839,17 @@ function renderArchiveHomeWidgets(rows){
   button.onclick=action;
   return button;
  }
+ const calendarTitle=node('h3',ja?'カレンダー':'달력');
  function drawCalendar(focus){
   calendar.replaceChildren();
   const head=node('div','');head.className='archive-widget-heading';
-  const title=node('h3',ja?'カレンダー':'달력');
   const monthLabel=node('span',new Intl.DateTimeFormat(language,{year:'numeric',month:'long'}).format(month));
   monthLabel.setAttribute('aria-live','polite');
   const controls=node('div','');controls.className='archive-month-controls';
   const move=(delta)=>{month=new Date(month.getFullYear(),month.getMonth()+delta,1);drawCalendar(delta)};
   const previous=calendarButton(ja?'前の月':'이전 달','‹',()=>move(-1));
   const next=calendarButton(ja?'次の月':'다음 달','›',()=>move(1));
-  controls.append(previous,monthLabel,next);head.append(title,controls);
+  controls.append(previous,monthLabel,next);head.append(calendarTitle,controls);
   const grid=node('div','');grid.className='archive-calendar-grid';
   const detail=node('div','');detail.className='archive-calendar-events';
   detail.setAttribute('aria-live','polite');
@@ -2276,8 +2276,8 @@ body #app .archive-home-widget.widget-recent>button{
 }
 .archive-home-widget time{flex:none;font-size:10px;color:var(--ui-muted)}
 </style>
-<link rel="stylesheet" href="./home-widgets.css?v=3">
-<script src="./home-widgets.js?v=3"></script>
+<link rel="stylesheet" href="./home-widgets.css?v=4">
+<script src="./home-widgets.js?v=4"></script>
 <style id="archive-navigation-icons">
 body #app>.petite-sitebar :is(button,.petite-settings-icon)[style*="--archive-menu-icon"]::before{
  content:''!important;

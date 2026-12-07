@@ -325,10 +325,19 @@
         if (account) {
           const controls = el('div', '', 'widget-card-controls');
           let moved = false;
-          const drag = button('⠿', () => { if (!moved) showSettings(id); });
+          const heading = card.querySelector('h3');
+          const drag = editing ? button(t('이동', '移動'), () => { if (!moved) showSettings(id); }) : heading;
+          heading.classList.toggle('widget-title-grip', !editing);
+          if (editing) {
+            heading.onpointerdown = heading.onpointermove = heading.onpointerup = null;
+            heading.onpointercancel = heading.onlostpointercapture = null;
+          }
+          heading.removeAttribute('title');
           drag.title = t('끌어서 위젯 이동', 'ドラッグして移動');
-          drag.setAttribute('aria-label', titles[id] + ' · ' + drag.title);
-          drag.className = 'widget-grip';
+          if (editing) {
+            drag.setAttribute('aria-label', titles[id] + ' · ' + drag.title);
+            drag.className = 'widget-grip';
+          }
           pointer(drag, event => { moved = false; return { x: event.clientX, y: event.clientY, target: null }; }, (gesture, event) => {
             if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return;
             moved = true;
@@ -343,7 +352,8 @@
           const step = (symbol, label, neighbor) => {
             const item = button(symbol, () => {
               move(id, neighbor);
-              deck.querySelector('[data-widget-id="' + id + '"] .widget-grip')?.focus();
+              const frame = sections[id].parentElement;
+          (frame.querySelector('.widget-grip') || sections[id].querySelector('h3'))?.focus();
             });
             item.disabled = !neighbor;
             item.setAttribute('aria-label', titles[id] + ' · ' + label);
@@ -353,10 +363,11 @@
             showSettings(id);
           });
           customize.setAttribute('aria-label', titles[id] + ' · ' + customize.textContent);
-          controls.append(drag);
-          if (editing) controls.append(step('‹', t('앞으로', '前へ'), visible[index - 1]),
-            step('›', t('뒤로', '後ろへ'), visible[index + 1]), customize);
-          frame.append(controls);
+          if (editing) {
+            controls.append(drag, step('‹', t('앞으로', '前へ'), visible[index - 1]),
+              step('›', t('뒤로', '後ろへ'), visible[index + 1]), customize);
+            frame.append(controls);
+          }
         }
         frame.append(card);
         if (account) {

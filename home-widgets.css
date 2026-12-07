@@ -21,16 +21,12 @@
 .widget-choices input{accent-color:var(--ui-accent);width:auto!important;margin:0!important}
 .widget-card-controls{min-height:36px;flex-wrap:wrap}
 .widget-card-controls button,.widget-toolbar button,.widget-settings button{font-size:.8rem!important;min-height:32px}
-.widget-grip,.widget-edge{touch-action:none;user-select:none}
-.widget-grip{cursor:grab}
-.widget-frame.can-edit .archive-home-widget{padding-bottom:35px;touch-action:manipulation}
-.widget-card-controls:has(> :only-child){position:absolute;left:10px;bottom:4px;z-index:2;min-height:0}
-body #app .widget-card-controls:has(> :only-child) .widget-grip{opacity:.54}
-body #app .widget-card-controls:has(> :only-child) .widget-grip:is(:hover,:focus-visible){opacity:1}
+.widget-grip,.widget-title-grip,.widget-edge{touch-action:none;user-select:none}
+.widget-grip,.widget-title-grip{cursor:grab}
+.widget-frame.can-edit .archive-home-widget{touch-action:manipulation}
 .widget-frame.can-edit{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 .widget-frame.can-edit .archive-home-widget,.widget-edge{grid-area:2/1}
 .widget-frame.can-edit .widget-card-controls{grid-area:1/1}
-.widget-frame.can-edit .widget-card-controls:has(> :only-child){grid-area:2/1}
 .widget-edge{z-index:1;display:block;align-self:stretch;justify-self:stretch}
 .widget-edge-n,.widget-edge-s{margin-inline:17px;height:11px;cursor:ns-resize}
 .widget-edge-n{align-self:start}.widget-edge-s{align-self:end}
