@@ -997,7 +997,8 @@
         : null;
       deck.classList.toggle('widget-free-layout', Boolean(positions));
       if (!positions) {
-        for(const frame of cards)delete frame.dataset.bannerDocked;
+        for(const frame of cards){delete frame.dataset.bannerDocked;delete frame.dataset.bannerDockY;delete frame.dataset.bannerDockPreview;frame.style.removeProperty('--banner-dock-width')}
+        if(dockHost)window.petiteReserveBannerRow?.(dockHost);
         if (wasFree) for (const frame of cards) shifts.get(frame)?.cancel();
         deck.style.removeProperty('--widget-deck-height');
         return;
@@ -1016,15 +1017,20 @@
         const id = frame.dataset.widgetId;
         const desired = positions[id];
         const dock=desired?.dock;
-        if(dockGeometry&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)){
+        const box=dockGeometry&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)?window.petiteBannerDockRect?.(dockGeometry,dock,cap(size(id).width,minimumWidth,100)*width/100):null;
+        if(box){
           frame.dataset.bannerDocked=dock.side;
-          const x=dockGeometry.left+dock.x*dockGeometry.width-deckBounds.left-deck.clientLeft;
-          const y=dockGeometry.rect.top+dock.y-deckBounds.top-deck.clientTop;
+          frame.dataset.bannerDockY=String(dock.y);
+          if(preview?.id===id)frame.dataset.bannerDockPreview='1';else delete frame.dataset.bannerDockPreview;
+          frame.style.setProperty('--banner-dock-width',box.width+'px');
+          const x=box.left-deckBounds.left-deck.clientLeft;
+          const y=box.top-deckBounds.top-deck.clientTop;
           result[id]={...desired};
           updates.push({frame,x,y});
           continue;
         }
-        delete frame.dataset.bannerDocked;
+        delete frame.dataset.bannerDocked;delete frame.dataset.bannerDockY;delete frame.dataset.bannerDockPreview;
+        frame.style.removeProperty('--banner-dock-width');
         const w = frame.offsetWidth, h = frame.offsetHeight;
         const maxX = Math.max(0, width - w);
         const wantedX = cap(Math.round((desired?.x || 0) * width), 0, maxX);
@@ -1035,8 +1041,12 @@
         updates.push({ frame, x, y });
         bottom = Math.max(bottom, y + h);
       }
-      for (const { frame, x, y } of updates) setWidgetPosition(frame, x, y, origins?.get(frame));
+      for (const { frame, x, y } of updates) {
+        if(frame.dataset.bannerDocked){shifts.get(frame)?.cancel();frame.style.setProperty('--widget-x',x+'px');frame.style.setProperty('--widget-y',y+'px')}
+        else setWidgetPosition(frame,x,y,origins?.get(frame));
+      }
       deck.style.setProperty('--widget-deck-height', Math.ceil(Math.max(bottom, preview?.minHeight || 0)) + 'px');
+      if(dockHost&&!preview)window.petiteReserveBannerRow?.(dockHost);
       return result;
     }
 
@@ -1055,7 +1065,7 @@
         const area = deck.getBoundingClientRect();
         const sideDrop=window.petiteBannerDockDrop?.(dockHost,frame,event,{
           left:event.clientX-active.grabX,top:event.clientY-active.grabY,
-          width:active.width,height:active.height
+          width:cap(size(id).width,minimumWidth,100)*area.width/100,height:active.height
         });
         if(sideDrop?.near){
           if(!sideDrop.dock){preview=null;arrange();return null}
@@ -1761,6 +1771,8 @@
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
       dockHost?.removeEventListener('petite-banner-layout',arrange);
+      for(const frame of frames()){delete frame.dataset.bannerDocked;delete frame.dataset.bannerDockY;delete frame.dataset.bannerDockPreview;}
+      if(dockHost)window.petiteReserveBannerRow?.(dockHost);
     };
   };
 })();

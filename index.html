@@ -1589,22 +1589,49 @@ function bindPetitePhotoResize(w,host,layout,apply,persist){
   const width=host.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0);
   return width>0&&rect.width>0&&rect.height>0?{banner,rect,outer,left,width}:null;
  };
+ window.petiteBannerSideRect=(g,side,requestedWidth)=>{
+  const gap=4,lo=side==='left'?g.left:g.rect.right+gap,hi=side==='left'?g.rect.left-gap:g.left+g.width;
+  const available=hi-lo;
+  if(available<Math.min(72,g.width*.15))return null;
+  return {lo,hi,width:Math.min(requestedWidth,available)};
+ };
+ window.petiteBannerDockRect=(g,dock,requestedWidth)=>{
+  const side=window.petiteBannerSideRect(g,dock.side,requestedWidth);
+  if(!side)return null;
+  return {left:Math.max(side.lo,Math.min(side.hi-side.width,g.left+dock.x*g.width)),top:g.rect.top+Math.max(0,dock.y),width:side.width};
+ };
  window.petiteBannerDockDrop=(host,widget,point,dragged)=>{
   const g=window.petiteBannerDockGeometry(host);
   if(!g||widget===g.banner)return {near:false};
   const {rect,left,width}=g,gap=4,right=left+width;
-  if(point.clientY<rect.top-12||point.clientY>rect.bottom+12||point.clientX<left-12||point.clientX>right+12)return {near:false};
-  const side=point.clientX<=rect.left+12&&point.clientX<rect.left+rect.width/2?'left':point.clientX>=rect.right-12&&point.clientX>rect.left+rect.width/2?'right':null;
+  if(dragged.bottom!==undefined?dragged.bottom<rect.top-20||dragged.top>rect.bottom+20:dragged.top+dragged.height<rect.top-20||dragged.top>rect.bottom+20)return {near:false};
+  if(point.clientX<left-20||point.clientX>right+20)return {near:false};
+  const middle=rect.left+rect.width/2;
+  const side=point.clientX<=rect.left+16&&point.clientX<middle?'left':point.clientX>=rect.right-16&&point.clientX>middle?'right':null;
   if(!side)return {near:false};
-  const w=dragged.width,h=dragged.height,lo=side==='left'?left:rect.right+gap,hi=(side==='left'?rect.left-gap:right)-w;
-  if(hi<lo-.5||h>rect.height+.5)return {near:true};
-  const y=Math.max(0,Math.min(rect.height-h,dragged.top-rect.top));
+  const space=window.petiteBannerSideRect(g,side,dragged.width);
+  if(!space)return {near:true};
+  const {lo,hi,width:w}=space,h=dragged.height;
+  const y=Math.max(0,Math.min(Math.max(0,rect.height-24),dragged.top-rect.top));
   const occupied=[...host.querySelectorAll('[data-banner-docked]')].filter(el=>el!==widget&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
-  const clear=x=>occupied.every(b=>x+w+gap<=b.left+.5||x>=b.right+gap-.5||rect.top+y+h+gap<=b.top+.5||rect.top+y>=b.bottom+gap-.5);
-  const wanted=Math.max(lo,Math.min(hi,dragged.left));
-  const candidates=[wanted,lo,hi,...occupied.flatMap(b=>[b.left-w-gap,b.right+gap])].filter(x=>x>=lo-.5&&x<=hi+.5&&clear(x)).sort((a,b)=>Math.abs(a-wanted)-Math.abs(b-wanted));
+  const clear=(x,offset)=>occupied.every(b=>x+w+gap<=b.left+.5||x>=b.right+gap-.5||rect.top+offset+h+gap<=b.top+.5||rect.top+offset>=b.bottom+gap-.5);
+  const wanted=Math.max(lo,Math.min(hi-w,dragged.left));
+  const xs=[wanted,lo,hi-w,...occupied.flatMap(b=>[b.left-w-gap,b.right+gap])].filter(x=>x>=lo-.5&&x<=hi-w+.5);
+  const ys=[y,0,...occupied.map(b=>b.bottom-rect.top+gap)].filter(v=>v>=0);
+  const candidates=ys.flatMap(offset=>xs.filter(x=>clear(x,offset)).map(x=>({x,offset,score:Math.hypot(x-wanted,offset-y)}))).sort((a,b)=>a.score-b.score);
   if(!candidates.length)return {near:true};
-  return {near:true,dock:{side,x:(candidates[0]-left)/width,y}};
+  return {near:true,dock:{side,x:(candidates[0].x-left)/width,y:candidates[0].offset}};
+ };
+ // A taller side widget extends only the banner row, never the size of another card.
+ window.petiteReserveBannerRow=host=>{
+  const g=window.petiteBannerDockGeometry(host);
+  if(!g)return;
+  const height=Math.max(g.rect.height,...[...host.querySelectorAll('[data-banner-docked]')].filter(el=>el.getClientRects().length&&!el.classList.contains('widget-flying')&&el.dataset.bannerDockPreview!=='1').map(el=>(Number(el.dataset.bannerDockY)||0)+el.offsetHeight));
+  const next=Math.max(0,Math.ceil(height-g.rect.height))+'px';
+  if(g.banner.style.getPropertyValue('--banner-dock-extra')!==next){
+   g.banner.style.setProperty('--banner-dock-extra',next);
+   requestAnimationFrame(()=>host.dispatchEvent(new Event('petite-banner-layout')));
+  }
  };
 
 function petiteWidgetsRender(host,banner,d,scope){
@@ -1628,21 +1655,23 @@ function petiteWidgetsRender(host,banner,d,scope){
   const g=window.petiteBannerDockGeometry(host);
   for(const w of widgets){
    const v=layout[w.dataset.widgetId]||{},dock=w===banner?null:v.bannerDock;
-   if(g&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)){
-    w.dataset.bannerDocked=dock.side;
-    w.style.setProperty('--banner-dock-left',(g.left-g.outer.left-host.clientLeft+dock.x*g.width)+'px');
-    w.style.setProperty('--banner-dock-top',(g.rect.top-g.outer.top-host.clientTop+dock.y)+'px');
-    w.style.setProperty('width',(Math.max(15,Math.min(100,Number(v.width)||100))*g.width/100)+'px','important');
+   const box=g&&dock&&Number.isFinite(dock.x)&&Number.isFinite(dock.y)?window.petiteBannerDockRect(g,dock,Math.max(15,Math.min(100,Number(v.width)||100))*g.width/100):null;
+   if(box){
+    w.dataset.bannerDocked=dock.side;w.dataset.bannerDockY=String(dock.y);
+    w.style.setProperty('--banner-dock-left',(box.left-g.outer.left-host.clientLeft)+'px');
+    w.style.setProperty('--banner-dock-top',(box.top-g.outer.top-host.clientTop)+'px');
+    w.style.setProperty('width',box.width+'px','important');
    }else if(w.dataset.bannerDocked){
-    delete w.dataset.bannerDocked;
+    delete w.dataset.bannerDocked;delete w.dataset.bannerDockY;
     w.style.removeProperty('--banner-dock-left');w.style.removeProperty('--banner-dock-top');
     w.style.setProperty('width',Math.max(15,Math.min(100,Number(v.width)||100))+'%','important');
    }
   }
   host.dispatchEvent(new Event('petite-banner-layout'));
+  window.petiteReserveBannerRow(host);
  }
  const dockObserver=typeof ResizeObserver==='function'?new ResizeObserver(syncBannerSides):null;
- dockObserver?.observe(host);dockObserver?.observe(banner);
+ dockObserver?.observe(host);dockObserver?.observe(banner);for(const w of widgets)if(w!==banner)dockObserver?.observe(w);
  host.petiteDockCleanup=()=>dockObserver?.disconnect();
  const targets=()=>Array.from(host.children).filter(e=>!e.hidden&&!e.matches('.archive-index,#pairMeta,#editor,#pairColorTools,#frontArt,.intro,.frontLinks')&&getComputedStyle(e).display!=='none');
  const apply=w=>{
@@ -3026,7 +3055,7 @@ body :is(#app,.widget-drag-portal) .archive-home-widget.widget-recent>button{
 </style>
 <link rel="stylesheet" href="./home-widgets.css?v=41">
 <script src="./photo-crop.js?v=3"></script>
-<script src="./home-widgets.js?v=46"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
+<script src="./home-widgets.js?v=47"></script><style>body #app .petite-photo-widget.petite-hero-v35{background-size:cover!important}body #app .petite-photo-remove{position:absolute!important;top:5px;right:5px;z-index:9;min-width:28px;min-height:28px;border-radius:50%;opacity:.7}body #app .petite-photo-widget .petite-image-change-v44{z-index:9}</style>
 <script>
 (()=>{
  let backdropPress;
@@ -3114,4 +3143,10 @@ body #app :is(#landing,#detail):has(>.petite-photo-widget[data-banner-docked]){p
 body #app :is(#landing,#detail)>.petite-photo-widget.petite-widget-v39[data-banner-docked]:not([hidden]){position:absolute!important;left:var(--banner-dock-left)!important;top:var(--banner-dock-top)!important;margin:0!important;max-width:none!important;z-index:3}
 body #app :is(#homePairShelf,.archive-home-widgets,.widget-deck):has(.widget-frame[data-banner-docked]){overflow:visible!important}
 body #app .widget-frame[data-banner-docked]{z-index:3}
+</style>
+
+<style id="petite-banner-side-fit-v48">
+body #app :is(#landing,#detail)>.petite-hero-v35:not(.petite-photo-widget){margin-bottom:var(--banner-dock-extra,0px)!important}
+body #app .widget-free-layout>.widget-frame[data-banner-docked]{width:var(--banner-dock-width)!important;min-width:0!important}
+body #app #landing>.petite-photo-widget[data-banner-docked]{z-index:3!important}
 </style>
