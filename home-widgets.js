@@ -165,7 +165,7 @@
     return activeBannerWindow;
   };
 
-  window.mountPetiteWidgets = (wrap, { calendar, recent, makeCalendar, makeRecent, addPhoto, rows, account, scope, ja, pairButton, pairPage = false }) => {
+  window.mountPetiteWidgets = (wrap, { calendar, recent, makeCalendar, makeRecent, addPhoto, dockHost, rows, account, scope, ja, pairButton, pairPage = false }) => {
     const t = (ko, jp) => ja ? jp : ko;
     const el = (tag, text = '', className = '') => {
       const item = document.createElement(tag);
@@ -189,7 +189,7 @@
       anniversary: t('다가오는 기념일', 'もうすぐの記念日'),
       random: t('랜덤 페어', 'ランダムペア')
     };
-    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {} };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, docks: {} };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -265,6 +265,23 @@
     }
     for(const [id,type] of Object.entries(state.instances))createInstance(id,type);
     const deck = el('div', '', 'widget-deck');
+    const dockFrames=new Set();
+    function dockSideAt(point){
+      const banner=dockHost?.querySelector(':scope > .petite-widget-v39[data-widget-id="banner"]:not([hidden])');
+      if(!banner?.getClientRects().length)return null;
+      const r=banner.getBoundingClientRect(),area=dockHost.getBoundingClientRect();
+      if(point.clientY<r.top-12||point.clientY>r.bottom+12||point.clientX<area.left||point.clientX>area.right)return null;
+      if(point.clientX<=r.left+r.width*.35)return 'left';
+      if(point.clientX>=r.right-r.width*.35)return 'right';
+      return null;
+    }
+    function setDock(id,side){
+      if(side==='left'||side==='right'){
+        if(!state.docks[id])state.sizes[id]={...size(id),width:40};
+        state.docks[id]=side;
+      }else delete state.docks[id];
+      save();draw();
+    }
     const toolbar = el('div', '', 'widget-toolbar');
     const tools = el('div', '', 'widget-tools');
     const settings = el('div', '', 'widget-settings');
@@ -689,7 +706,7 @@
       const addGroup=el('div','','widget-calendar-photo-actions');
       const typeSelect=el('select');
       typeSelect.setAttribute('aria-label',t('추가할 위젯','追加するウィジェット'));
-      for(const type of [...ids,'photo']){
+      for(const type of [...ids,...(addPhoto?['photo']:[])]){
         const option=el('option',type==='photo'?t('사진·움짤','写真・GIF'):titles[type]);
         option.value=type;typeSelect.append(option);
       }
@@ -726,7 +743,7 @@
     const cap = (value, min, max) => Math.max(min, Math.min(max, value));
     const minimumWidth = 15;
     const minimumHeight = 44;
-    const size = id => ({ width: 50, height: 0, ...state.sizes[id] });
+    const size = id => ({ width: state.docks[id]?40:50, height: 0, ...state.sizes[id] });
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
       if (card === sections[id]) card.dataset.idleMotion = state.motion[id] || 'off';
@@ -1038,6 +1055,7 @@
         landing = null;
       };
       const placeAt = (active, event) => {
+        if(dockSideAt(event)||state.docks[id]){preview=null;arrange();return null}
         const area = deck.getBoundingClientRect();
         const x = cap(event.clientX - area.left - active.grabX, 0, Math.max(0, area.width - active.width));
         const y = cap(Math.round(event.clientY - area.top - active.grabY), 0, Math.ceil(active.minHeight + 180));
@@ -1055,6 +1073,15 @@
         clearTimeout(active.previewTimer);
         frame.classList.remove('widget-pressing');
         if (!active.ghost) return;
+        const side=drop&&active.moved?dockSideAt(event):null;
+        if(drop&&active.moved&&(side||state.docks[id])){
+          preview=null;active.portal.remove();frame.classList.remove('widget-lifted');
+          const area=deck.getBoundingClientRect();
+          if(side)setDock(id,side);
+          else if(event.clientX>=area.left-20&&event.clientX<=area.right+20&&event.clientY>=area.top-25&&event.clientY<=area.bottom+100)setDock(id,'');
+          else arrange();
+          return;
+        }
         const positions = drop && active.moved ? placeAt(active, event) : null;
         preview = null;
         if (positions) {
@@ -1470,12 +1497,13 @@
           settings.querySelector('.widget-layout-settings select').focus();
         })
       );
+      if(dockHost)sizeGroup.append(choice(t('위젯 위치','ウィジェット位置'),[['',t('기존 위젯 공간','通常の位置')],['left',t('배너 왼쪽','バナーの左')],['right',t('배너 오른쪽','バナーの右')]],state.docks[id]||'',value=>{setDock(id,value);if(settingsOpen)placeSettings()}));
       if(state.instances[id])sizeGroup.append(button(t('이 위젯 삭제','このウィジェットを削除'),()=>{
         if(!confirm(t('이 위젯을 삭제할까요?','このウィジェットを削除しますか？')))return;
         closeSettings();
         observer?.unobserve(sections[id]);
         if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
-        delete state.instances[id];
+        delete state.instances[id];delete state.docks[id];
         for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos'])delete state[field][id];
         for(const positions of Object.values(state.placements))delete positions[id];
         state.visible=state.visible.filter(x=>x!==id);state.order=state.order.filter(x=>x!==id);
@@ -1615,12 +1643,15 @@
       cleanGestures.forEach(clean => clean());
       cleanGestures = [];
       for (const frame of frames()) observer?.unobserve(frame);
+      for(const frame of dockFrames){observer?.unobserve(frame);frame.remove()}dockFrames.clear();
       deck.replaceChildren();
       const visible = state.order.filter(id => state.visible.includes(id));
       for (const [index, id] of visible.entries()) {
         const card = sections[id];
         card.dataset.widgetId = id;
         const frame = el('div', '', account ? 'widget-frame can-edit' : 'widget-frame');
+        const docked=!!(dockHost&&state.docks[id]);
+        if(docked){frame.classList.add('widget-banner-docked');frame.style.setProperty('--dock-side',state.docks[id]==='left'?' -1':'1')}
         bindQuickSettings(card, id);
         if (account) {
           const controls = el('div', '', 'widget-card-controls');
@@ -1675,7 +1706,7 @@
               const bounds = card.getBoundingClientRect();
               return { x: event.clientX, y: event.clientY, width: frame.getBoundingClientRect().width,
                 height: bounds.height, original: state.sizes[id], changed: false,
-                positions: state.placements[layoutKey()] ? snapshot() : null,
+                positions: !docked && state.placements[layoutKey()] ? snapshot() : null,
                 deckHeight: deck.clientHeight };
             }, (gesture, event) => {
               const dx = event.clientX - gesture.x;
@@ -1684,7 +1715,7 @@
               gesture.changed = true;
               card.classList.add('is-resizing');
               state.sizes[id] = {
-                width: horizontal ? cap(Math.round((gesture.width + dx * horizontal) * 100 / Math.max(1, deck.clientWidth)), minimumWidth, 100) : size(id).width,
+                width: horizontal ? cap(Math.round((gesture.width + dx * horizontal) * 100 / Math.max(1, docked?dockHost.clientWidth-parseFloat(getComputedStyle(dockHost).paddingLeft)-parseFloat(getComputedStyle(dockHost).paddingRight):deck.clientWidth)), minimumWidth, 100) : size(id).width,
                 height: vertical ? cap(Math.round(gesture.height + dy * vertical), minimumHeight, 680) : size(id).height
               };
               styleCard(id, card);
@@ -1718,7 +1749,7 @@
         }
         frame.dataset.widgetId = id;
         styleCard(id, card);
-        deck.append(frame);
+        if(docked){dockHost.append(frame);dockFrames.add(frame)}else deck.append(frame);
         observer?.observe(frame);
         if (account) cleanGestures.push(bindLongPress(frame, card, id));
       }
@@ -1734,6 +1765,7 @@
       closeSettings();
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
+      for(const frame of dockFrames)frame.remove();dockFrames.clear();
     };
   };
 })();
