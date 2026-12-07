@@ -197,7 +197,7 @@
       random: t('랜덤 페어', 'ランダムペア'),
       clock:t('디지털 시계','デジタル時計'),today:t('오늘 날짜','今日の日付'),countdown:t('디데이','カウントダウン'),yearProgress:t('올해의 진행률','今年の進捗'),quote:t('문구·한마디','ひとこと')
     };
-    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{} };
+    const defaults = { order: ids, visible: pairPage ? ['calendar', 'memo'] : ids.slice(0, 2), sizes: {}, tones: {}, effects: {}, appearances: {}, calendarThemes: [], calendarPhotoOptions: {}, motion: {}, placements: {}, position: 'after', memo: '', instances: {}, memos: {}, calendarPhotos: {}, widgetTitles:{}, widgetContent:{}, widgetMedia:{} };
     let state = { ...defaults };
     if (account) {
       try { state = { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') }; } catch {}
@@ -763,7 +763,7 @@
         state.instances[id]=type;
         createInstance(id,type);
         state.order.push(id);state.visible.push(id);
-        if(type==='calendar'){const data=initCalendarPhoto(id);if(data.content)observer?.observe(data.content)}
+        {const data=initCalendarPhoto(id);if(data.content)observer?.observe(data.content)}
         save();draw();showSettings(id);
       });
       addGroup.append(typeSelect,add);
@@ -929,13 +929,16 @@
       },Math.max(2,Math.min(60,Number(data.options.interval)||6))*1000);
     }
     function initCalendarPhoto(id){
-      const card=sections[id];
-      const photoKey=key+':calendar-photo'+(id==='calendar'?'':':'+id);
+      const card=sections[id],isCalendar=typeOf(id)==='calendar';
+      const photoKey=isCalendar?key+':calendar-photo'+(id==='calendar'?'':':'+id):key+':widget-photo:'+id;
       let source='';try{if(account)source=localStorage.getItem(photoKey)||''}catch{}
-      const data={id,card,photoKey,source,media:source?[source]:[],index:0,revision:0,viewport:card.querySelector('.widget-calendar-viewport'),content:card.querySelector('.widget-calendar-content'),photo:card.querySelector('.widget-calendar-photo'),options:id==='calendar'?state.calendarPhotoOptions:(state.calendarPhotos[id] ||= {})};
+      const photo=isCalendar?card.querySelector('.widget-calendar-photo'):el('img','','widget-calendar-photo widget-common-photo');
+      if(!isCalendar){photo.alt='';photo.hidden=true;photo.draggable=false;card.prepend(photo)}
+      const options=isCalendar?(id==='calendar'?state.calendarPhotoOptions:(state.calendarPhotos[id] ||= {})):(state.widgetMedia[id] ||= {});
+      const data={id,card,photoKey,isCalendar,source,media:source?[source]:[],index:0,revision:0,viewport:card.querySelector('.widget-calendar-viewport'),content:card.querySelector('.widget-calendar-content'),photo,options};
       calendarPhotoStates.set(id,data);
-      card.petiteCalendarOrder=()=>applyCalendarOrder(data);
-      applyCalendarOrder(data);showCalendarPhoto(id);
+      if(isCalendar){card.petiteCalendarOrder=()=>applyCalendarOrder(data);applyCalendarOrder(data)}
+      showCalendarPhoto(id);
       data.ready=account&&typeof indexedDB!=='undefined'?calendarGifStore(photoKey,'get').then(stored=>{
         if(calendarPhotoStates.get(id)!==data||data.disposed)return;
         if(stored instanceof Blob)data.media=[stored];
@@ -953,18 +956,27 @@
       photo.dataset.inset=String(!!options.inset);
       photo.style.setProperty('--calendar-photo-scale',String((options.scale??75)/100));
       if(source){if(photo.getAttribute('src')!==source)photo.src=source}else photo.removeAttribute('src');
-      fitCalendar(id);
+      if(data.isCalendar)fitCalendar(id);
+      else{
+        photo.dataset.fit=options.fit==='contain'?'contain':'cover';
+        photo.style.setProperty('--common-photo-height',Math.max(24,Math.min(400,Number(options.height)||110))+'px');
+        data.card.dataset.commonPhotoPosition=options.position==='bottom'?'bottom':'top';
+        if(!photo.hidden){
+          if(options.position==='bottom'){if(data.card.lastElementChild!==photo)data.card.append(photo)}
+          else if(data.card.firstElementChild!==photo)data.card.prepend(photo);
+        }
+      }
     }
-    for(const id of state.order)if(typeOf(id)==='calendar')initCalendarPhoto(id);
+    for(const id of state.order)initCalendarPhoto(id);
     function calendarPhotoSettings(id) {
       const data=calendarPhotoStates.get(id)||initCalendarPhoto(id);
-      const {photoKey,content:calendarContent,options}=data;
+      const {photoKey,content:calendarContent,options,isCalendar}=data;
       const panel=el('div','','widget-settings-page');
       const input=el('input'),gifInput=el('input');
       Object.assign(input,{type:'file',accept:'image/*',hidden:true});
       Object.assign(gifInput,{type:'file',accept:'image/gif,.gif',hidden:true});
       const preview=el('img','','widget-calendar-photo');
-      preview.alt=t('달력 사진 미리보기','カレンダー写真のプレビュー');
+      preview.alt=t('위젯 사진 미리보기','ウィジェット写真のプレビュー');
       const message=el('p','','widget-status');message.setAttribute('role','status');
       const count=el('span','','widget-calendar-media-count');
       let busy=false;
@@ -1021,7 +1033,7 @@
             if(gifOnly)throw Error('not gif');
             // Multiple selections retain the originals; a single still photo keeps the existing crop dialog.
             if(files.length>1){if(!file.type.startsWith('image/'))throw Error('not image');collected.push(file);continue}
-            const width=calendarContent.offsetWidth||280,height=Math.max(76,Math.min(innerWidth*.25,158));
+            const width=calendarContent?.offsetWidth||data.card.clientWidth||280,height=isCalendar?Math.max(76,Math.min(innerWidth*.25,158)):Math.max(24,Math.min(400,Number(options.height)||110));
             const cropped=await window.cropArchivePhoto(file,{ratio:width/height,ja,local:true});
             if(cropped)collected.push(cropped);
           }
@@ -1054,10 +1066,19 @@
       }
       scale.addEventListener('input',()=>updateOptions({scale:Number(scale.value)}));
       interval.addEventListener('input',()=>{seconds.textContent=interval.value;updateOptions({interval:Number(interval.value)})});
-      panel.append(toggle(t('달력에 사진 표시','カレンダーに写真を表示'),options.visible!==false,visible=>updateOptions({visible})),
+      panel.append(toggle(t('사진 표시','写真を表示'),options.visible!==false,visible=>updateOptions({visible})),
         toggle(t('사진 여러 장 사용','複数の写真を使用'),options.multiple===true,multiple=>updateOptions({multiple})),autoLabel,intervalLabel,
         toggle(t('여백을 두고 사진 축소','余白を作って写真を縮小'),!!options.inset,inset=>updateOptions({inset})),
         sizeLabel,preview,nav,actions,input,gifInput,message);
+      if(!isCalendar){
+        const mediaLayout=el('div','','widget-settings-page');
+        mediaLayout.append(choice(t('사진 위치','写真の位置'),[['top',t('위','上')],['bottom',t('아래','下')]],options.position||'top',position=>updateOptions({position})),
+          choice(t('사진 맞춤','写真の表示'),[['cover',t('꽉 채우기','全面表示')],['contain',t('원본 전체 보기','全体表示')]],options.fit||'cover',fit=>updateOptions({fit})));
+        const heightLabel=el('label',t('사진 높이','写真の高さ')),heightInput=el('input'),heightValue=el('span',String(options.height||110)+'px');
+        Object.assign(heightInput,{type:'range',min:24,max:400,value:options.height||110});
+        heightInput.oninput=()=>{heightValue.textContent=heightInput.value+'px';updateOptions({height:Number(heightInput.value)})};
+        heightLabel.append(heightInput,heightValue);mediaLayout.append(heightLabel);panel.insertBefore(mediaLayout,preview);
+      }
       sizeLabel.hidden=!options.inset;autoLabel.hidden=options.multiple!==true;intervalLabel.hidden=options.multiple!==true||options.auto===false;
       preview.dataset.inset=String(!!options.inset);preview.style.setProperty('--calendar-photo-scale',String((options.scale??75)/100));
       refresh();return panel;
@@ -1093,7 +1114,7 @@
       const data=calendarPhotoStates.get(id);
       if(!data)return;
       const {viewport,content,card}=data;
-      if(!viewport?.isConnected||!viewport.clientWidth)return;
+      if(!data.isCalendar||!viewport?.isConnected||!viewport.clientWidth)return;
       const width=viewport.clientWidth,designWidth=280;
       const padding=getComputedStyle(card);
       const height=size(id).height?Math.max(1,card.clientHeight-(parseFloat(padding.paddingTop)||0)-(parseFloat(padding.paddingBottom)||0)):Infinity;
@@ -1534,9 +1555,9 @@
       const themesPage = el('div', '', 'widget-settings-page');
       if (typeOf(id) === 'calendar') pages.push(
         ['dates', t('날짜 색', '日付色'), dateColors], ['themes', t('테마', 'テーマ'), themesPage],
-        ['photo', t('사진·움짤', '写真・GIF'), calendarPhotoSettings(id)],
         ['order', t('내부 배치','内部配置'),calendarOrderSettings(id)]
       );
+      pages.push(['photo',t('사진·움짤','写真・GIF'),calendarPhotoSettings(id)]);
       const textPage=el('div','','widget-settings-page');
       const titleConfig=state.widgetTitles[id]||{};
       const titleField=el('label',t('위젯 제목','ウィジェットのタイトル')),titleInput=el('input');
@@ -1727,9 +1748,9 @@
         if(!confirm(t('이 위젯을 삭제할까요?','このウィジェットを削除しますか？')))return;
         closeSettings();
         observer?.unobserve(sections[id]);
-        if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);if(data){data.disposed=true;++data.revision;releaseCalendarGif(data);calendarGifStore(data.photoKey,'delete').catch(()=>{})}try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
+        {const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);if(data){data.disposed=true;++data.revision;releaseCalendarGif(data);calendarGifStore(data.photoKey,'delete').catch(()=>{});try{localStorage.removeItem(data.photoKey)}catch{}}}
         delete state.instances[id];
-        for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos','widgetTitles','widgetContent'])delete state[field][id];
+        for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos','widgetTitles','widgetContent','widgetMedia'])delete state[field][id];
         for(const positions of Object.values(state.placements))delete positions[id];
         state.visible=state.visible.filter(x=>x!==id);state.order=state.order.filter(x=>x!==id);
         delete sections[id];delete titles[id];calendarPhotoStates.delete(id);

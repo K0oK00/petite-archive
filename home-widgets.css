@@ -755,3 +755,14 @@ body #app .archive-home-widget h3[hidden],body #app .widget-live-caption[hidden]
 .widget-live-track span{display:block;height:100%;border-radius:inherit;background:var(--widget-accent,var(--ui-accent))}
 body #app .widget-settings.is-dragging{animation:none!important;transition:none!important;transform:none!important;will-change:left,top}
 body #app .widget-settings :is(.widget-settings-grip,.widget-settings-header,.widget-settings-header h3){touch-action:none}
+
+/* Optional media on every widget; no visible layout changes until a photo is added. */
+body #app .widget-common-photo[hidden],.widget-drag-portal .widget-common-photo[hidden]{display:none!important}
+.widget-common-photo:not([hidden]){
+ display:block;box-sizing:border-box;max-width:100%;height:var(--common-photo-height,110px);
+ object-fit:cover;flex:0 0 auto;margin:0 0 6px;border-radius:8px;
+}
+.widget-common-photo[data-fit=contain],.widget-common-photo[data-inset=true]{object-fit:contain}
+.widget-common-photo[data-inset=true]{width:calc(100% * var(--calendar-photo-scale,.75));height:calc(var(--common-photo-height,110px) * var(--calendar-photo-scale,.75));margin-inline:auto}
+.archive-home-widget[data-common-photo-position=bottom]>.widget-common-photo{margin-top:6px;margin-bottom:0}
+.widget-live-card:has(>.widget-common-photo:not([hidden])){justify-content:flex-start}
