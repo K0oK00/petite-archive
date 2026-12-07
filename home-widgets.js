@@ -848,23 +848,42 @@
       }));
     }
     function releaseCalendarGif(data){
+      clearInterval(data.rotation);data.rotation=null;
       if(data.gifUrl){URL.revokeObjectURL(data.gifUrl);data.gifUrl=null}
     }
-    function showCalendarGif(data,blob){
-      releaseCalendarGif(data);data.gifUrl=URL.createObjectURL(blob);data.source=data.gifUrl;
+    function selectCalendarMedia(data,index=0){
+      clearInterval(data.rotation);data.rotation=null;
+      if(data.gifUrl){URL.revokeObjectURL(data.gifUrl);data.gifUrl=null}
+      const count=data.media.length;
+      data.index=count?Math.max(0,Math.min(count-1,index)):0;
+      const item=data.media[data.index];
+      if(item instanceof Blob){data.gifUrl=URL.createObjectURL(item);data.source=data.gifUrl}
+      else data.source=typeof item==='string'?item:'';
+    }
+    function restartCalendarRotation(data){
+      clearInterval(data.rotation);data.rotation=null;
+      if(data.options.visible===false||data.options.multiple!==true||data.options.auto===false||data.media.length<2 )return;
+      data.rotation=setInterval(()=>{
+        if(!data.card.isConnected||(settingsVisible()&&selected===data.id))return;
+        selectCalendarMedia(data,(data.index+1)%data.media.length);
+        showCalendarPhoto(data.id);data.refreshPhotoPanel?.();restartCalendarRotation(data);
+      },Math.max(2,Math.min(60,Number(data.options.interval)||6))*1000);
     }
     function initCalendarPhoto(id){
       const card=sections[id];
       const photoKey=key+':calendar-photo'+(id==='calendar'?'':':'+id);
       let source='';try{if(account)source=localStorage.getItem(photoKey)||''}catch{}
-      const data={card,photoKey,source,revision:0,viewport:card.querySelector('.widget-calendar-viewport'),content:card.querySelector('.widget-calendar-content'),photo:card.querySelector('.widget-calendar-photo'),options:id==='calendar'?state.calendarPhotoOptions:(state.calendarPhotos[id] ||= {})};
+      const data={id,card,photoKey,source,media:source?[source]:[],index:0,revision:0,viewport:card.querySelector('.widget-calendar-viewport'),content:card.querySelector('.widget-calendar-content'),photo:card.querySelector('.widget-calendar-photo'),options:id==='calendar'?state.calendarPhotoOptions:(state.calendarPhotos[id] ||= {})};
       calendarPhotoStates.set(id,data);
       card.petiteCalendarOrder=()=>applyCalendarOrder(data);
       applyCalendarOrder(data);showCalendarPhoto(id);
-      if(account&&typeof indexedDB!=='undefined')calendarGifStore(photoKey,'get').then(blob=>{
-        if(!blob||data.revision||calendarPhotoStates.get(id)!==data)return;
-        showCalendarGif(data,blob);showCalendarPhoto(id);data.refreshPhotoPanel?.();
-      }).catch(()=>{});
+      data.ready=account&&typeof indexedDB!=='undefined'?calendarGifStore(photoKey,'get').then(stored=>{
+        if(calendarPhotoStates.get(id)!==data||data.disposed)return;
+        if(stored instanceof Blob)data.media=[stored];
+        else if(Array.isArray(stored))data.media=stored.filter(item=>item instanceof Blob||typeof item==='string');
+        selectCalendarMedia(data,Math.min(Number(data.options.selected)||0,Math.max(0,data.media.length-1)));
+        showCalendarPhoto(id);restartCalendarRotation(data);data.refreshPhotoPanel?.();
+      }).catch(()=>{}):Promise.resolve();
       return data;
     }
     function showCalendarPhoto(id){
@@ -881,116 +900,108 @@
     function calendarPhotoSettings(id) {
       const data=calendarPhotoStates.get(id)||initCalendarPhoto(id);
       const {photoKey,content:calendarContent,options}=data;
-      const panel = el('div', '', 'widget-settings-page');
-      const input = el('input');
-      input.type = 'file';
-      input.accept = 'image/*';
-      input.hidden = true;
-      const gifInput=el('input');
-      gifInput.type='file';gifInput.accept='image/gif,.gif';gifInput.hidden=true;
-      const preview = el('img', '', 'widget-calendar-photo');
-      preview.alt = t('달력 사진 미리보기', 'カレンダー写真のプレビュー');
-      const message = el('p', '', 'widget-status');
-      message.setAttribute('role', 'status');
-      const choose = button('', () => input.click());
+      const panel=el('div','','widget-settings-page');
+      const input=el('input'),gifInput=el('input');
+      Object.assign(input,{type:'file',accept:'image/*',hidden:true});
+      Object.assign(gifInput,{type:'file',accept:'image/gif,.gif',hidden:true});
+      const preview=el('img','','widget-calendar-photo');
+      preview.alt=t('달력 사진 미리보기','カレンダー写真のプレビュー');
+      const message=el('p','','widget-status');message.setAttribute('role','status');
+      const count=el('span','','widget-calendar-media-count');
+      let busy=false;
+      const choose=button('',()=>input.click());
       const chooseGif=button(t('움짤 고르기','GIFを選ぶ'),()=>gifInput.click());
-      const remove = button(t('사진 빼기', '写真を外す'), () => {
-        const revision=++data.revision;
-        writePhoto('',revision);
+      const remove=button(t('선택한 사진 빼기','選択した写真を外す'),async()=>{
+        await data.ready;if(busy||!data.media.length)return;
+        const next=data.media.filter((_,i)=>i!==data.index);
+        await writeMedia(next,Math.min(data.index,Math.max(0,next.length-1)));
       });
-      function refresh() {
-        choose.textContent = data.source ? t('사진 바꾸기', '写真を変更') : t('사진 고르기', '写真を選ぶ');
-        preview.hidden = remove.hidden = !data.source;
-        if (data.source) {if(preview.getAttribute('src')!==data.source)preview.src=data.source}
-        else preview.removeAttribute('src');
+      const previous=button('‹',()=>step(-1)),next=button('›',()=>step(1));
+      function step(delta){
+        if(busy||data.media.length<2)return;
+        selectCalendarMedia(data,(data.index+delta+data.media.length)%data.media.length);
+        options.selected=data.index;save();showCalendarPhoto(id);refresh();restartCalendarRotation(data);
+      }
+      function refresh(){
+        const multiple=options.multiple===true;
+        input.multiple=gifInput.multiple=multiple;
+        choose.textContent=multiple?t('사진 추가','写真を追加'):data.source?t('사진 바꾸기','写真を変更'):t('사진 고르기','写真を選ぶ');
+        chooseGif.textContent=multiple?t('움짤 추가','GIFを追加'):t('움짤 고르기','GIFを選ぶ');
+        preview.hidden=remove.hidden=!data.source;
+        previous.hidden=next.hidden=count.hidden=data.media.length<2;
+        count.textContent=(data.index+1)+' / '+data.media.length;
+        if(data.source){if(preview.getAttribute('src')!==data.source)preview.src=data.source}else preview.removeAttribute('src');
       }
       data.refreshPhotoPanel=refresh;
-      async function writePhoto(source,revision,gif=null) {
-        try {
-          if(gif){
-            await calendarGifStore(photoKey,'put',gif);
-            if(revision!==data.revision)return;
-            try{localStorage.removeItem(photoKey)}catch{}
-            showCalendarGif(data,gif);
-          }else{
-            if(source)localStorage.setItem(photoKey,source);else localStorage.removeItem(photoKey);
-            if(typeof indexedDB!=='undefined')await calendarGifStore(photoKey,'delete').catch(error=>{if(data.gifUrl)throw error});
-            if(revision!==data.revision)return;
-            releaseCalendarGif(data);data.source=source;
-          }
-          showCalendarPhoto(id);refresh();message.textContent='';
-        } catch {
-          if(revision===data.revision)message.textContent=t('기기에 사진을 저장하지 못했어. 저장 공간을 확인해 줘.','端末に画像を保存できません。空き容量を確認してください。');
-        }
+      async function writeMedia(items,index){
+        if(busy)return;busy=true;
+        choose.disabled=chooseGif.disabled=remove.disabled=true;
+        try{
+          await calendarGifStore(photoKey,'put',items);
+          if(data.disposed)return;
+          try{localStorage.removeItem(photoKey)}catch{}
+          data.media=items;selectCalendarMedia(data,index);options.selected=data.index;save();
+          showCalendarPhoto(id);refresh();restartCalendarRotation(data);message.textContent='';
+        }catch{message.textContent=t('기기에 사진을 저장하지 못했어. 저장 공간을 확인해 줘.','端末に画像を保存できません。空き容量を確認してください。')}
+        finally{busy=false;choose.disabled=chooseGif.disabled=remove.disabled=false}
       }
-      async function pickCalendarMedia(picker,gifOnly=false) {
-        const file = picker.files[0];
-        picker.value = '';
-        if (!file) return;
-        const revision = ++data.revision;
-        message.textContent = t('사진 준비 중…', '写真を準備中…');
-        try {
-          const header=String.fromCharCode(...new Uint8Array(await file.slice(0,6).arrayBuffer()));
-          if(header==='GIF87a'||header==='GIF89a'){
-            if(file.size>10485760)throw Error('GIF too large');
-            if(revision===data.revision&&deck.isConnected)await writePhoto('',revision,file.type==='image/gif'?file:file.slice(0,file.size,'image/gif'));
-            return;
+      async function pickCalendarMedia(picker,gifOnly=false){
+        const files=Array.from(picker.files||[]);picker.value='';
+        if(!files.length||busy)return;
+        await data.ready;if(data.disposed||busy)return;
+        busy=true;choose.disabled=chooseGif.disabled=remove.disabled=true;
+        const collected=[];
+        try{
+          for(const file of files){
+            message.textContent=t('사진 준비 중…','写真を準備中…');
+            if(file.size>10485760)throw Error('too large');
+            const header=String.fromCharCode(...new Uint8Array(await file.slice(0,6).arrayBuffer()));
+            if(header==='GIF87a'||header==='GIF89a'){
+              collected.push(file.type==='image/gif'?file:file.slice(0,file.size,'image/gif'));continue;
+            }
+            if(gifOnly)throw Error('not gif');
+            // Multiple selections retain the originals; a single still photo keeps the existing crop dialog.
+            if(files.length>1){if(!file.type.startsWith('image/'))throw Error('not image');collected.push(file);continue}
+            const width=calendarContent.offsetWidth||280,height=Math.max(76,Math.min(innerWidth*.25,158));
+            const cropped=await window.cropArchivePhoto(file,{ratio:width/height,ja,local:true});
+            if(cropped)collected.push(cropped);
           }
-          if(gifOnly){message.textContent=t('GIF 원본 파일을 골라 줘.','GIF原本を選んでください。');return}
-          const width = calendarContent.offsetWidth || 228;
-          const height = Math.max(76, Math.min(innerWidth * 0.25, 158));
-          const cropped = await window.cropArchivePhoto(file, { ratio: width / height, ja, local: true });
-          if (!cropped) {
-            if (revision === data.revision) message.textContent = '';
-            return;
-          }
-          const source = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(cropped);
-          });
-          if (revision === data.revision && deck.isConnected) await writePhoto(source,revision);
-        } catch {
-          if (revision === data.revision) message.textContent = t('10MB 이하의 사진이나 GIF 원본을 골라 줘.', '10MB以下の写真またはGIF原本を選んでください。');
-        }
+        }catch{message.textContent=t('10MB 이하의 사진이나 GIF 원본을 골라 줘.','10MB以下の写真またはGIF原本を選んでください。')}
+        finally{busy=false;choose.disabled=chooseGif.disabled=remove.disabled=false}
+        if(!collected.length||data.disposed){if(!collected.length&&!message.textContent.includes('10MB'))message.textContent='';return}
+        const multi=options.multiple===true;
+        const items=multi?[...data.media,...collected]:data.media.length?data.media.map((item,i)=>i===data.index?collected[0]:item):[collected[0]];
+        await writeMedia(items,multi?items.length-collected.length:data.index);
       }
       input.addEventListener('change',()=>pickCalendarMedia(input));
       gifInput.addEventListener('change',()=>pickCalendarMedia(gifInput,true));
-      const actions = el('div', '', 'widget-calendar-photo-actions');
-      actions.append(choose,chooseGif,remove);
-      function toggle(label, checked, update) {
-        const wrapper = el('label', label, 'widget-calendar-photo-toggle');
-        const control = el('input');
-        control.type = 'checkbox';
-        control.checked = checked;
-        control.addEventListener('change', () => update(control.checked));
-        wrapper.prepend(control);
-        return wrapper;
+      const actions=el('div','','widget-calendar-photo-actions');actions.append(choose,chooseGif,remove);
+      const nav=el('div','','widget-calendar-photo-actions');nav.append(previous,count,next);
+      function toggle(label,checked,update){
+        const wrapper=el('label',label,'widget-calendar-photo-toggle'),control=el('input');
+        control.type='checkbox';control.checked=checked;control.addEventListener('change',()=>update(control.checked));wrapper.prepend(control);return wrapper;
       }
-      const sizeLabel = el('label', t('사진 크기 (%)', '写真サイズ (%)'));
-      const scale = el('input');
-      Object.assign(scale, { type: 'range', min: 25, max: 100, value: options.scale ?? 75 });
-      sizeLabel.hidden = !options.inset;
-      function updateOptions(patch) {
-        Object.assign(options, patch);
-        sizeLabel.hidden = !options.inset;
-        preview.dataset.inset = String(!!options.inset);
-        preview.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
-        showCalendarPhoto(id);
-        save();
+      const sizeLabel=el('label',t('사진 크기 (%)','写真サイズ (%)'),'widget-calendar-media-option');
+      const scale=el('input');Object.assign(scale,{type:'range',min:25,max:100,value:options.scale??75});sizeLabel.append(scale);
+      const autoLabel=toggle(t('자동으로 넘기기','自動切り替え'),options.auto!==false,auto=>updateOptions({auto}));autoLabel.classList.add('widget-calendar-media-option');
+      const intervalLabel=el('label',t('넘기는 간격 (초)','切り替え間隔（秒）'),'widget-calendar-media-option');
+      const interval=el('input');Object.assign(interval,{type:'range',min:2,max:60,value:options.interval||6});
+      const seconds=el('span',String(interval.value));intervalLabel.append(interval,seconds);
+      function updateOptions(patch){
+        Object.assign(options,patch);
+        sizeLabel.hidden=!options.inset;autoLabel.hidden=options.multiple!==true;intervalLabel.hidden=options.multiple!==true||options.auto===false;
+        preview.dataset.inset=String(!!options.inset);preview.style.setProperty('--calendar-photo-scale',String((options.scale??75)/100));
+        showCalendarPhoto(id);save();refresh();restartCalendarRotation(data);
       }
-      scale.addEventListener('input', () => updateOptions({ scale: Number(scale.value) }));
-      sizeLabel.append(scale);
-      preview.dataset.inset = String(!!options.inset);
-      preview.style.setProperty('--calendar-photo-scale', String((options.scale ?? 75) / 100));
-      panel.append(
-        toggle(t('달력에 사진 표시', 'カレンダーに写真を表示'), options.visible !== false, visible => updateOptions({ visible })),
-        toggle(t('여백을 두고 사진 축소', '余白を作って写真を縮小'), !!options.inset, inset => updateOptions({ inset })),
-        sizeLabel, preview, actions, input, gifInput, message
-      );
-      refresh();
-      return panel;
+      scale.addEventListener('input',()=>updateOptions({scale:Number(scale.value)}));
+      interval.addEventListener('input',()=>{seconds.textContent=interval.value;updateOptions({interval:Number(interval.value)})});
+      panel.append(toggle(t('달력에 사진 표시','カレンダーに写真を表示'),options.visible!==false,visible=>updateOptions({visible})),
+        toggle(t('사진 여러 장 사용','複数の写真を使用'),options.multiple===true,multiple=>updateOptions({multiple})),autoLabel,intervalLabel,
+        toggle(t('여백을 두고 사진 축소','余白を作って写真を縮小'),!!options.inset,inset=>updateOptions({inset})),
+        sizeLabel,preview,nav,actions,input,gifInput,message);
+      sizeLabel.hidden=!options.inset;autoLabel.hidden=options.multiple!==true;intervalLabel.hidden=options.multiple!==true||options.auto===false;
+      preview.dataset.inset=String(!!options.inset);preview.style.setProperty('--calendar-photo-scale',String((options.scale??75)/100));
+      refresh();return panel;
     }
 
     function calendarOrderSettings(id){
@@ -1025,17 +1036,17 @@
       if(!viewport?.isConnected||!viewport.clientWidth)return;
       const width=viewport.clientWidth,designWidth=280;
       const padding=getComputedStyle(card);
-      const height=size(id).height?Math.max(1,card.clientHeight-parseFloat(padding.paddingTop)-parseFloat(padding.paddingBottom)):Infinity;
+      const height=size(id).height?Math.max(1,card.clientHeight-(parseFloat(padding.paddingTop)||0)-(parseFloat(padding.paddingBottom)||0)):Infinity;
+      const sx=width/designWidth;
       content.style.width=designWidth+'px';
-      content.style.minHeight='0px';
+      content.style.height='auto';content.style.minHeight='0px';
       const naturalHeight=content.offsetHeight;if(!naturalHeight)return;
-      const factor=Math.min(width/designWidth,height/naturalHeight);
-      if(!Number.isFinite(factor)||factor<=0)return;
-      const designHeight=Number.isFinite(height)?Math.max(naturalHeight,height/factor):naturalHeight;
-      content.style.minHeight=designHeight+'px';
-      content.style.marginLeft=Math.max(0,(width-designWidth*factor)/2)+'px';
-      content.style.transform='scale('+factor+')';
-      viewport.style.height=Math.ceil(designHeight*factor)+'px';
+      const logicalHeight=Number.isFinite(height)?Math.max(naturalHeight,height/sx):naturalHeight;
+      const sy=Number.isFinite(height)?height/logicalHeight:sx;
+      content.style.height=logicalHeight+'px';
+      content.style.marginLeft='0px';
+      content.style.transform='scale('+sx+','+sy+')';
+      viewport.style.height=(Number.isFinite(height)?height:Math.ceil(logicalHeight*sy))+'px';
     }
 
     // Prefer a free spot in the direction of travel, then the closest available spot.
@@ -1613,7 +1624,7 @@
         if(!confirm(t('이 위젯을 삭제할까요?','このウィジェットを削除しますか？')))return;
         closeSettings();
         observer?.unobserve(sections[id]);
-        if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);if(data){++data.revision;releaseCalendarGif(data);calendarGifStore(data.photoKey,'delete').catch(()=>{})}try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
+        if(typeOf(id)==='calendar'){const data=calendarPhotoStates.get(id);if(data?.content)observer?.unobserve(data.content);if(data){data.disposed=true;++data.revision;releaseCalendarGif(data);calendarGifStore(data.photoKey,'delete').catch(()=>{})}try{localStorage.removeItem(key+':calendar-photo:'+id)}catch{}}
         delete state.instances[id];
         for(const field of ['sizes','tones','effects','appearances','motion','memos','calendarPhotos'])delete state[field][id];
         for(const positions of Object.values(state.placements))delete positions[id];
@@ -1875,7 +1886,7 @@
       closeSettings();
       cleanGestures.forEach(clean => clean());
       observer?.disconnect();
-      for(const data of calendarPhotoStates.values()){++data.revision;releaseCalendarGif(data)}
+      for(const data of calendarPhotoStates.values()){data.disposed=true;++data.revision;releaseCalendarGif(data)}
       dockHost?.removeEventListener('petite-banner-layout',arrange);
       for(const frame of frames()){delete frame.dataset.bannerDocked;delete frame.dataset.bannerDockY;delete frame.dataset.bannerDockPreview;}
       if(dockHost)window.petiteReserveBannerRow?.(dockHost);

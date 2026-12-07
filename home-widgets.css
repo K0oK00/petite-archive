@@ -712,3 +712,13 @@ body #app :is(#landing,#detail) > .petite-hero-v35 > .banner-media-frame.is-crop
 [data-calendar-shape=desk] .widget-calendar-content[data-custom-order=true]{display:flex;flex-direction:column}
 .widget-calendar-order-list{display:grid;gap:4px}
 .widget-calendar-order-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}
+
+/* Fill the calendar's chosen dimensions instead of letterboxing its contents. */
+.widget-calendar-viewport{overflow:hidden;width:100%}
+.widget-calendar-content{min-width:0;justify-content:flex-start}
+.widget-calendar-content>.archive-calendar-grid{min-height:0;flex:1 1 auto;align-content:stretch}
+.widget-calendar-content>.archive-calendar-grid>*{align-self:stretch;min-height:0}
+.widget-calendar-content>.archive-calendar-grid>.archive-calendar-day{min-height:24px}
+[data-calendar-shape=desk] .widget-calendar-content:not([data-custom-order=true]){align-content:stretch;grid-auto-rows:minmax(min-content,1fr)}
+.widget-calendar-media-count{align-self:center;font-size:12px}
+body #app .widget-calendar-photo-toggle[hidden],body #app .widget-calendar-media-option[hidden],body #app .widget-calendar-media-count[hidden]{display:none!important}
