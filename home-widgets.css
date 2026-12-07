@@ -844,3 +844,68 @@ body #app .petite-fx-choices button[aria-pressed=true]{background:color-mix(in s
 @keyframes petite-fx-shimmer{0%,20%{background-position:150% 0}75%,100%{background-position:-100% 0}}
 :is(.widget-moving,.widget-lifted,.is-resizing,.petite-resizing-direct) .petite-extra-effects,.widget-frame.widget-lifted .petite-extra-effects{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.petite-extra-effects{display:none!important}}
+
+/* Refined particle artwork, used by both legacy banner effects and shared effects. */
+.banner-particles i>svg{display:block;width:100%;height:100%;overflow:visible}
+.banner-particles[data-effect=leaves] i{width:calc(18px * var(--particle-size));height:calc(19px * var(--particle-size));background:none!important;border-radius:0;color:var(--effect-color);animation-name:petite-leaf-fall;animation-timing-function:ease-in-out}
+.banner-particles[data-effect=leaves] i:nth-child(3n+2){color:color-mix(in srgb,var(--effect-color),#9b6748 24%)}
+.banner-particles[data-effect=leaves] i:nth-child(3n){color:color-mix(in srgb,var(--effect-color),#e7bf80 35%)}
+.banner-particles[data-effect=fireflies] i{width:calc(2.6px * var(--particle-size));height:calc(2.6px * var(--particle-size));background:#ffffe4;box-shadow:0 0 4px 1px var(--effect-color),0 0 12px 3px color-mix(in srgb,var(--effect-color) 36%,transparent);animation-name:petite-firefly-drift;animation-timing-function:ease-in-out}
+.banner-particles[data-effect=stars] i{width:calc(12px * var(--particle-size));height:calc(12px * var(--particle-size));filter:drop-shadow(0 0 2px var(--effect-color));animation-name:petite-star-glint;animation-timing-function:ease-in-out}
+.petite-extra-effect[data-effect=diamonds] i{width:calc(14px * var(--particle-size));height:calc(14px * var(--particle-size));filter:drop-shadow(0 0 2px color-mix(in srgb,var(--effect-color) 60%,transparent));animation-name:petite-star-glint}
+.petite-extra-effect[data-effect=butterflies] i{width:calc(21px * var(--particle-size));height:calc(21px * var(--particle-size));top:var(--particle-y);bottom:auto;animation-name:petite-butterfly-fly;animation-timing-function:ease-in-out}
+.petite-wing-left,.petite-wing-right{transform-box:fill-box;animation:petite-wing-flap 1.1s ease-in-out infinite}
+.petite-wing-left{transform-origin:right center}.petite-wing-right{transform-origin:left center}
+.petite-extra-effect[data-effect=ribbons] i{width:calc(18px * var(--particle-size));height:calc(18px * var(--particle-size));top:-15%;bottom:auto;animation-name:petite-ribbon-fall;animation-timing-function:ease-in-out}
+.petite-extra-effect[data-effect=mist]{background:none;animation:none;overflow:hidden}
+.petite-extra-effect[data-effect=mist]::before,.petite-extra-effect[data-effect=mist]::after{content:'';position:absolute;width:135%;height:58%;left:-20%;bottom:-23%;border-radius:50%;filter:blur(14px);background:radial-gradient(ellipse at 25% 50%,color-mix(in srgb,var(--effect-color) 45%,transparent),transparent 57%),radial-gradient(ellipse at 70% 60%,color-mix(in srgb,var(--effect-color) 35%,transparent),transparent 62%);animation:petite-mist-drift var(--fx-duration) ease-in-out infinite alternate;opacity:.7}
+.petite-extra-effect[data-effect=mist]::after{bottom:-30%;left:0;animation-direction:alternate-reverse;animation-duration:calc(var(--fx-duration) * 1.5);opacity:.45}
+@keyframes petite-leaf-fall{0%{top:-20%;opacity:0;transform:translateX(-8px) rotate(-30deg) rotateY(15deg)}15%{opacity:.85}35%{transform:translateX(18px) rotate(65deg) rotateY(55deg)}65%{transform:translateX(-13px) rotate(175deg) rotateY(15deg)}100%{top:111%;opacity:0;transform:translateX(16px) rotate(300deg) rotateY(45deg)}}
+@keyframes petite-firefly-drift{0%,100%{opacity:.05;transform:translate(-6px,9px) scale(.6)}24%{opacity:.9;transform:translate(9px,-4px) scale(1)}48%{opacity:.2;transform:translate(17px,-14px) scale(.8)}72%{opacity:.8;transform:translate(-5px,-20px) scale(1.15)}}
+@keyframes petite-star-glint{0%,100%{opacity:0;transform:scale(.2) rotate(-12deg)}38%{opacity:.2;transform:scale(.55)}50%{opacity:.95;transform:scale(1.05) rotate(8deg)}65%{opacity:.45;transform:scale(.72)}}
+@keyframes petite-wing-flap{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.35)}}
+@keyframes petite-butterfly-fly{0%,100%{opacity:0;transform:translate(-16px,16px) rotate(-12deg)}18%{opacity:.8}42%{transform:translate(12px,-8px) rotate(10deg)}70%{opacity:.75;transform:translate(29px,-25px) rotate(-10deg)}92%{opacity:0;transform:translate(46px,-38px) rotate(12deg)}}
+@keyframes petite-ribbon-fall{0%{top:-20%;opacity:0;transform:translateX(-9px) rotate(-15deg)}15%{opacity:.8}45%{transform:translateX(18px) rotate(22deg)}75%{transform:translateX(-9px) rotate(-18deg)}100%{top:110%;opacity:0;transform:translateX(7px) rotate(13deg)}}
+@keyframes petite-mist-drift{0%{transform:translateX(-13%) translateY(4%) scale(1.06)}100%{transform:translateX(13%) translateY(-9%) scale(1.2)}}
+/* Small, separate motions; turn off transform while arranging or holding. */
+[data-petite-motion]:not([data-petite-motion=off]){animation-duration:var(--petite-motion-duration,6s);animation-timing-function:ease-in-out;animation-iteration-count:infinite;transform-origin:center}
+[data-petite-motion=float],[data-demo-motion=float]{animation-name:petite-motion-float}
+[data-petite-motion=sway],[data-demo-motion=sway]{animation-name:petite-motion-sway}
+[data-petite-motion=breathe],[data-demo-motion=breathe]{animation-name:petite-motion-breathe}
+[data-petite-motion=bob],[data-demo-motion=bob]{animation-name:petite-motion-bob}
+[data-petite-motion=drift],[data-demo-motion=drift]{animation-name:petite-motion-drift}
+[data-petite-motion=pendulum],[data-demo-motion=pendulum]{animation-name:petite-motion-pendulum;transform-origin:top center}
+[data-petite-motion=tilt],[data-demo-motion=tilt]{animation-name:petite-motion-tilt}
+[data-petite-motion=settle],[data-demo-motion=settle]{animation-name:petite-motion-settle}
+@keyframes petite-motion-float{0%,100%{translate:0 0}50%{translate:0 calc(-1 * var(--petite-motion-distance,3px))}}
+@keyframes petite-motion-sway{0%,100%{rotate:0deg}25%{rotate:var(--petite-motion-angle,.7deg)}75%{rotate:calc(-1 * var(--petite-motion-angle,.7deg))}}
+@keyframes petite-motion-breathe{0%,100%{scale:1}50%{scale:var(--petite-motion-scale,1.012)}}
+@keyframes petite-motion-bob{0%,45%,100%{translate:0 0}15%{translate:0 calc(-1 * var(--petite-motion-distance,3px))}30%{translate:0 calc(-.5 * var(--petite-motion-distance,3px))}}
+@keyframes petite-motion-drift{0%,100%{translate:0 0}25%{translate:var(--petite-motion-distance,3px) 0}75%{translate:calc(-1 * var(--petite-motion-distance,3px)) 0}}
+@keyframes petite-motion-pendulum{0%,100%{rotate:0deg}25%{rotate:var(--petite-motion-angle,.7deg)}75%{rotate:calc(-1 * var(--petite-motion-angle,.7deg))}}
+@keyframes petite-motion-tilt{0%,30%,100%{rotate:0deg}45%,65%{rotate:var(--petite-motion-angle,.7deg)}}
+@keyframes petite-motion-settle{0%,100%{translate:0 0;scale:1}30%{translate:0 calc(-1 * var(--petite-motion-distance,3px));scale:var(--petite-motion-scale,1.012)}55%{translate:0 0;scale:1}}
+[data-petite-motion].petite-motion-held,[data-petite-motion].is-resizing,[data-petite-motion].petite-resizing-direct,.widget-frame:is(.widget-pressing,.widget-lifted) [data-petite-motion],.widget-drag-portal [data-petite-motion],.widget-frame:has(.widget-card-controls) [data-petite-motion]{animation:none!important;translate:none!important;rotate:none!important;scale:none!important}
+@media(prefers-reduced-motion:reduce){[data-petite-motion],[data-demo-motion]{animation:none!important}}
+/* Settings: readable tabs and grouped choices, preserving the movable window. */
+body #app .widget-settings{width:min(var(--widget-settings-width,23rem),calc(100vw - 16px));padding:12px 14px 14px}
+body #app .widget-settings-fields{display:flex;flex-direction:column;gap:12px}
+body #app .widget-settings-tabs{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:4px;background:var(--panel-surface);padding:5px 0 8px;border-radius:0;border-bottom:1px solid var(--panel-line);flex-shrink:0}
+body #app .widget-settings-tabs button{font-size:.82rem!important;min-height:33px;padding:5px 3px;border-radius:7px;white-space:normal;background:var(--panel-wash)!important}
+body #app .widget-settings-tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--ui-accent) 15%,var(--panel-surface))!important;color:var(--ui-ink)!important;box-shadow:inset 0 -2px var(--ui-accent)}
+body #app .widget-settings-page{gap:10px;min-width:0}
+body #app .widget-settings-fields label{font-size:.83rem;align-items:center;gap:8px;min-height:30px}
+body #app .widget-settings-fields label:has(input[type=checkbox]){display:flex;align-items:center;justify-content:space-between}
+body #app .widget-settings-fields input[type=checkbox]{width:16px;min-width:16px;accent-color:var(--ui-accent)}
+body #app .widget-settings-fields label:has(input[type=range]){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto}
+body #app .widget-settings-fields label:has(input[type=range]):not(:has(output,span)){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.petite-fx-choices{display:flex;flex-direction:column;gap:12px}
+.petite-fx-group h4,.petite-motion-settings h4{font-size:.83rem;margin:0 0 6px;font-weight:650;color:var(--ui-ink)}
+.petite-fx-grid,.petite-motion-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body #app :is(.petite-fx-grid,.petite-motion-choices) button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-height:58px;padding:6px 3px;font-size:.75rem!important;line-height:1.3;border-radius:8px}
+body #app :is(.petite-fx-grid,.petite-motion-choices) button[aria-pressed=true]{border-color:var(--ui-accent)!important;background:color-mix(in srgb,var(--ui-accent) 13%,var(--panel-surface))!important}
+.petite-fx-swatch{display:grid;place-items:center;width:25px;height:23px}
+.petite-fx-swatch i{font-style:normal;display:grid;place-items:center;width:21px;height:21px;font-size:19px;filter:drop-shadow(0 0 1px #66546d33)}
+.petite-fx-swatch svg{width:100%;height:100%}
+.petite-motion-demo{display:block;width:26px;height:18px;border:1px solid var(--ui-accent);border-radius:5px;background:color-mix(in srgb,var(--ui-accent) 13%,transparent);animation-duration:3.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;--petite-motion-distance:3px;--petite-motion-angle:5deg;--petite-motion-scale:1.1}
+.petite-motion-demo[data-demo-motion=off]{animation:none}

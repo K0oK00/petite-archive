@@ -816,7 +816,7 @@
     }
     function applyAppearance(id, card) {
       const appearance = state.appearances[id] || {};
-      if (card === sections[id]) {card.dataset.idleMotion=state.motion[id]||'off';window.paintPetiteAnimations?.(card,appearance.animation);}
+      if (card === sections[id]) {card.dataset.idleMotion='off';window.paintPetiteMotion?.(card,appearance.widgetMotion||state.motion[id]);window.paintPetiteAnimations?.(card,appearance.animation);}
       card.dataset.design = appearance.design || 'plain';
       card.dataset.mark = appearance.mark || 'rounded';
       card.dataset.widgetPattern=appearance.pattern||'none';
@@ -1602,7 +1602,8 @@
         ['order', t('내부 배치','内部配置'),calendarOrderSettings(id)]
       );
       pages.push(['photo',t('사진·움짤','写真・GIF'),calendarPhotoSettings(id)]);
-      if(window.petiteAnimationPanel)pages.push(['animation',t('애니메이션','アニメーション'),window.petiteAnimationPanel(appearance.animation,config=>{changeAppearance(id,{animation:config});window.paintPetiteAnimations(card,config);save()},ja)]);
+      if(window.petiteMotionPanel)pages.push(['motion',t('움직임','動き'),window.petiteMotionPanel(appearance.widgetMotion||state.motion[id],config=>{changeAppearance(id,{widgetMotion:config});window.paintPetiteMotion(card,config);save()},ja)]);
+      if(window.petiteAnimationPanel)pages.push(['animation',t('효과','エフェクト'),window.petiteAnimationPanel(appearance.animation,config=>{changeAppearance(id,{animation:config});window.paintPetiteAnimations(card,config);save()},ja)]);
       const textPage=el('div','','widget-settings-page');
       const titleConfig=state.widgetTitles[id]||{};
       const titleField=el('label',t('위젯 제목','ウィジェットのタイトル')),titleInput=el('input');
@@ -1819,14 +1820,6 @@
         choice(t('등장 효과', '登場効果'), effects, state.effects[id] || 'fade', value => {
           state.effects[id] = value; save(); play(card, value);
         }),
-        choice(t('자동 움직임', '自動アニメーション'), [
-          ['off', t('끄기', 'オフ')], ['float', t('살짝 떠오르기', 'ふわふわ')],
-          ['sway', t('살랑 흔들기', 'ゆらゆら')]
-        ], state.motion[id] || 'off', value => {
-          state.motion[id] = value;
-          applyAppearance(id, card);
-          save();
-        }),
         sizeInput(t('너비 (%)', '幅 (%)'), 'width', minimumWidth, 100, 1),
         sizeInput(t('높이 (0은 자동)', '高さ (0は自動)'), 'height', 0, 680, 1),
         button(t('크기 초기화', 'サイズを戻す'), () => {
@@ -1856,6 +1849,8 @@
         label.append(input);
         textPage.append(label);
       }
+      const tabOrder=['design','details','colors','dates','themes','font','text','photo','order','layout','motion','animation'];
+      pages.sort((a,b)=>tabOrder.indexOf(a[0])-tabOrder.indexOf(b[0]));
       const tabs = el('div', '', 'widget-settings-tabs');
       tabs.setAttribute('aria-label', t('설정 항목', '設定項目'));
       if (!pages.some(([key]) => key === settingsPage)) settingsPage = 'design';
@@ -1872,7 +1867,7 @@
         if (settingsOpen) placeSettings();
       };
       for (const [key, name] of pages) {
-        const tab = button(name, () => showPage(key));
+        const tab = button(name, () => showPage(key));tab.dataset.settingsCategory=key;
         tabButtons.set(key, tab);
         tabs.append(tab);
       }
